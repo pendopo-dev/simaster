@@ -11,6 +11,8 @@ src/
 │   ├── mod.rs   Pending login, callback validation, local session store
 │   ├── oidc.rs  UGM ID discovery, code exchange, and ID-token verification
 │   └── web.rs   Web and CAS login, challenge handling, and cookie reuse
+├── profile/
+│   └── mod.rs   UGM ID `/api/me` identity and `/user/me` profile queries
 └── cli/         Argument parsing, browser and loopback, JSON and terminal output
 ```
 

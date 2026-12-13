@@ -1,0 +1,9 @@
+{
+  "username": "mock-student",
+  "email": "mock-student@mail.ugm.ac.id",
+  "name": "Mock Student",
+  "given_name": "Mock",
+  "family_name": "Student",
+  "picture": "https://oauth.simaster.ugm.ac.id/avatar/mock-student.png",
+  "provider": "cas_sso"
+}

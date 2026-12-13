@@ -59,8 +59,8 @@ client and an OS keyring. See [Authentication](docs/AUTH.md) for setup.
 | `simaster auth login` | available | Web login or browser PKCE with a registered UGM ID client. |
 | `simaster auth status` | available | Local session metadata and expiry. |
 | `simaster auth logout` | available | Remove the local keyring session. |
-| `simaster profile show` | not implemented | Full profile through UGM ID. |
-| `simaster whoami` | not registered | Identity through UGM ID. |
+| `simaster profile show` | available | Full profile through UGM ID (`/user/me`). |
+| `simaster whoami` | available | Basic identity through UGM ID (`/api/me`). |
 
 ## Authentication
 

@@ -12,9 +12,25 @@ fn help_lists_top_level_commands() {
         .assert()
         .success()
         .stdout(predicate::str::contains("auth"))
+        .stdout(predicate::str::contains("whoami"))
         .stdout(predicate::str::contains("profile"))
         .stdout(predicate::str::contains("doctor"))
         .stdout(predicate::str::contains("completions"));
+}
+
+#[test]
+fn whoami_and_profile_show_help_document_exit_codes() {
+    simaster()
+        .args(["whoami", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Exit codes:"));
+
+    simaster()
+        .args(["profile", "show", "--help"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Exit codes:"));
 }
 
 #[test]

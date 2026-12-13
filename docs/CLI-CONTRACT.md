@@ -14,8 +14,8 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster auth login` | available | UGM ID | Web login or browser PKCE with a registered public client. |
 | `simaster auth status` | available | local | Read keyring metadata and report local expiry. |
 | `simaster auth logout` | available | local | Delete the local keyring session. |
-| `simaster profile show` | not implemented | UGM ID | Returns `not implemented`. |
-| `simaster whoami` | not registered | UGM ID | Not in the command tree. |
+| `simaster profile show` | available | UGM ID | Full profile from `/user/me`. |
+| `simaster whoami` | available | UGM ID | Basic identity from `/api/me`. |
 
 Login accepts `--method auto|web|browser`. Auto chooses browser when
 `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an optional
@@ -78,6 +78,16 @@ Login uses source `ugm-id` or `web`. Status and logout use source `local`. All t
 currently use null for `meta.fetched_at`. A missing or locally expired browser session
 is a successful status read. Auth errors leave stdout empty.
 
+For `whoami --json`, `data` contains `username`, `email`, `name`, `given_name`,
+`family_name`, `picture`, and `provider` from UGM ID `/api/me`. For
+`profile show --json`, `data` contains `user_id`, `username`, `email`,
+`nama_lengkap`, `user_tipe_id`, `user_tipe`, `user_identitas_id`,
+`user_identitas`, `user_identitas_nomor`, `is_blacklist`, `total_attributes`,
+and `attributes` from UGM ID `/user/me`. Both set `meta.source` to `ugm-id`
+and `meta.fetched_at` to an RFC 3339 UTC timestamp, never print a token, and
+fail with `UPSTREAM_CHANGED` (exit 5) if required fields are missing or the
+upstream status is unexpected.
+
 ## Exit codes
 
 | Exit code | Meaning | Used now |
@@ -88,7 +98,7 @@ is a successful status read. Auth errors leave stdout empty.
 | 3 | Authentication required, expired, or failed. | Yes, login failures. |
 | 4 | Network failure or rate limit. | Yes. |
 | 5 | Upstream contract changed. | Yes. |
-| 6 | Forbidden or permission denied. | Reserved. |
+| 6 | Forbidden or permission denied. | Yes. |
 
 Changing an exit code requires an RFC; a command must not return 0 after a failed operation.
 
