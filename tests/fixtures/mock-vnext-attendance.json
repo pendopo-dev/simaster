@@ -1,0 +1,19 @@
+{
+  "status": 200,
+  "res": [
+    {
+      "kode_mk": "CS101",
+      "nama_mk": "Algorithms and Data Structures",
+      "hadir": 12,
+      "total": 14,
+      "persentase": 85.7
+    },
+    {
+      "kode_mk": "CS202",
+      "nama_mk": "Operating Systems",
+      "hadir": 14,
+      "total": 14,
+      "persentase": 100.0
+    }
+  ]
+}

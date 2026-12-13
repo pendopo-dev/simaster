@@ -2,6 +2,7 @@ use clap::{Parser, Subcommand};
 
 use crate::error::Error;
 
+pub mod academic;
 pub mod auth;
 pub mod completions;
 pub mod doctor;
@@ -41,6 +42,12 @@ pub enum Command {
     Whoami,
     /// Inspect your SIMASTER profile.
     Profile(profile::Profile),
+    /// View your class schedule.
+    Schedule(academic::Schedule),
+    /// View your recorded course grades.
+    Grades(academic::Grades),
+    /// View your course attendance summary.
+    Attendance(academic::Attendance),
     /// Run offline diagnostics.
     Doctor(doctor::Doctor),
     /// Generate shell completions.
@@ -53,6 +60,9 @@ pub fn run(cli: Cli) -> Result<(), Error> {
         Command::Auth(auth) => auth::run(auth, cli.json),
         Command::Whoami => profile::run_whoami(cli.json),
         Command::Profile(profile) => profile::run(profile, cli.json),
+        Command::Schedule(schedule) => academic::run_schedule(schedule, cli.json),
+        Command::Grades(grades) => academic::run_grades(grades, cli.json),
+        Command::Attendance(attendance) => academic::run_attendance(attendance, cli.json),
         Command::Doctor(doctor) => doctor::run(doctor, cli.json),
         Command::Completions(completions) => completions::run(completions),
     }

@@ -4,9 +4,10 @@ Unofficial terminal-first CLI for SIMASTER UGM: scriptable, JSON-first,
 agent-friendly. Built for students who prefer the shell, scripts, and AI agents
 over a web UI.
 
-**Status: pre-alpha.** There is no released binary yet. Offline diagnostics and
-shell completions, web login, and browser authentication are available. SIMASTER data
-commands are still stubs.
+**Status: pre-alpha.** There is no released binary yet. Offline diagnostics,
+shell completions, web login, browser authentication, UGM ID identity/profile,
+and read-only academic data commands (`schedule`, `grades`, `attendance`) are
+available.
 
 [![CI](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml/badge.svg)](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
@@ -61,6 +62,10 @@ client and an OS keyring. See [Authentication](docs/AUTH.md) for setup.
 | `simaster auth logout` | available | Remove the local keyring session. |
 | `simaster profile show` | available | Full profile through UGM ID (`/user/me`). |
 | `simaster whoami` | available | Basic identity through UGM ID (`/api/me`). |
+| `simaster schedule today` | available | Today's class schedule (web adapter; experimental vNext fallback). |
+| `simaster schedule week` | available | Weekly class schedule (web adapter; experimental vNext fallback). |
+| `simaster grades list` | available | Recorded course grades (web adapter; experimental vNext fallback). |
+| `simaster attendance summary` | available | Per-course attendance summary (web adapter; experimental vNext fallback). |
 
 ## Authentication
 

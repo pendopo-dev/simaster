@@ -1,7 +1,4 @@
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use clap::{Args, Subcommand};
-use serde::Serialize;
 use simaster_cli::{
     auth::SessionStore,
     profile::{self, Identity, UserProfile},
@@ -25,26 +22,12 @@ enum ProfileCommand {
     Show,
 }
 
-#[derive(Serialize)]
-struct Envelope<T> {
-    schema_version: u8,
-    data: T,
-    meta: Meta,
-}
-
-#[derive(Serialize)]
-struct Meta {
-    fetched_at: String,
-    source: &'static str,
-    warnings: Vec<String>,
-}
-
 /// Run `simaster whoami`.
 pub fn run_whoami(json: bool) -> Result<(), Error> {
     let store = SessionStore::open()?;
     let identity = profile::whoami(&store)?;
     if json {
-        output::print_json(&envelope(identity))
+        output::print_json(&output::envelope(identity, "ugm-id", Vec::new()))
     } else {
         print_identity(&identity);
         Ok(())
@@ -58,28 +41,12 @@ pub fn run(profile_cmd: Profile, json: bool) -> Result<(), Error> {
             let store = SessionStore::open()?;
             let user_profile = profile::show(&store)?;
             if json {
-                output::print_json(&envelope(user_profile))
+                output::print_json(&output::envelope(user_profile, "ugm-id", Vec::new()))
             } else {
                 print_profile(&user_profile);
                 Ok(())
             }
         }
-    }
-}
-
-fn envelope<T: Serialize>(data: T) -> Envelope<T> {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    Envelope {
-        schema_version: 1,
-        data,
-        meta: Meta {
-            fetched_at: format_rfc3339_utc(secs),
-            source: "ugm-id",
-            warnings: Vec::new(),
-        },
     }
 }
 
@@ -102,45 +69,16 @@ fn print_profile(profile: &UserProfile) {
     println!("Attributes: {}", profile.total_attributes);
 }
 
-/// Format Unix seconds as an RFC 3339 UTC timestamp (`YYYY-MM-DDTHH:MM:SSZ`).
-fn format_rfc3339_utc(unix_secs: u64) -> String {
-    let days = (unix_secs / 86_400) as i64;
-    let secs_of_day = unix_secs % 86_400;
-    let hour = secs_of_day / 3_600;
-    let minute = (secs_of_day % 3_600) / 60;
-    let second = secs_of_day % 60;
-
-    // Howard Hinnant's civil-from-days algorithm (Gregorian calendar).
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = (z - era * 146_097) as u64;
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = y + i64::from(month <= 2);
-
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn rfc3339_formats_epoch_and_known_date() {
-        assert_eq!(format_rfc3339_utc(0), "1970-01-01T00:00:00Z");
-        assert_eq!(format_rfc3339_utc(1_700_000_000), "2023-11-14T22:13:20Z");
-    }
 
     #[test]
     fn envelope_matches_cli_contract() {
         let identity: Identity =
             serde_json::from_str(include_str!("../../tests/fixtures/mock-ugm-id-api-me.json"))
                 .unwrap();
-        let value = serde_json::to_value(envelope(identity)).unwrap();
+        let value = serde_json::to_value(output::envelope(identity, "ugm-id", Vec::new())).unwrap();
         assert_eq!(value["schema_version"], 1);
         assert_eq!(value["data"]["username"], "mock-student");
         assert_eq!(value["meta"]["source"], "ugm-id");

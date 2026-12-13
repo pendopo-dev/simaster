@@ -13,6 +13,10 @@ src/
 │   └── web.rs   Web and CAS login, challenge handling, and cookie reuse
 ├── profile/
 │   └── mod.rs   UGM ID `/api/me` identity and `/user/me` profile queries
+├── api/
+│   ├── mod.rs   Adapter selection and domain models (`schedule`, `grades`, `attendance`)
+│   ├── web.rs   SIMASTER web session HTML read adapter (`unverified`, `live-tested: no`)
+│   └── vnext.rs SIMASTER vNext student gateway adapter (`experimental`, `unverified`, `live-tested: no`)
 └── cli/         Argument parsing, browser and loopback, JSON and terminal output
 ```
 

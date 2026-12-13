@@ -99,6 +99,11 @@ impl Web {
         Ok(self.stored()?.map(|session| session.username))
     }
 
+    /// Read the stored session cookie without contacting the portal.
+    pub fn session_cookie(&self) -> Result<Option<String>, Error> {
+        Ok(self.stored()?.map(|session| session.cookie))
+    }
+
     pub fn logout(&mut self) -> Result<bool, Error> {
         self.jar.clear();
         match self.store.delete_credential() {

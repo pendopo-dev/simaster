@@ -16,6 +16,10 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster auth logout` | available | local | Delete the local keyring session. |
 | `simaster profile show` | available | UGM ID | Full profile from `/user/me`. |
 | `simaster whoami` | available | UGM ID | Basic identity from `/api/me`. |
+| `simaster schedule today` | available | web / vnext-gateway | Today's class schedule (`vnext-gateway` is `experimental`). |
+| `simaster schedule week` | available | web / vnext-gateway | Weekly class schedule (`vnext-gateway` is `experimental`). |
+| `simaster grades list` | available | web / vnext-gateway | Course grades (`vnext-gateway` is `experimental`). |
+| `simaster attendance summary` | available | web / vnext-gateway | Per-course attendance summary (`vnext-gateway` is `experimental`). |
 
 Login accepts `--method auto|web|browser`. Auto chooses browser when
 `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an optional
@@ -87,6 +91,19 @@ and `attributes` from UGM ID `/user/me`. Both set `meta.source` to `ugm-id`
 and `meta.fetched_at` to an RFC 3339 UTC timestamp, never print a token, and
 fail with `UPSTREAM_CHANGED` (exit 5) if required fields are missing or the
 upstream status is unexpected.
+
+For `schedule today --json` and `schedule week --json`, `data` is an array of
+objects with `course_code`, `course_name`, `class`, `day`, `time`, `room`, and
+`lecturer`. For `grades list --json`, `data` is an array of objects with
+`semester`, `course_code`, `course_name`, `credits`, `grade`, and
+`grade_point`. For `attendance summary --json`, `data` is an array of objects
+with `course_code`, `course_name`, `attended`, `total`, and `percentage`.
+All four read commands prefer the web session adapter (`meta.source = "web"`)
+when a web session cookie is stored, and fall back to the experimental vNext
+gateway adapter (`meta.source = "vnext-gateway"`, with a warning in
+`meta.warnings`) when only an official UGM ID access token is stored. Missing
+fields, changed HTML tables, or unexpected statuses return `UPSTREAM_CHANGED`
+(exit 5).
 
 ## Exit codes
 
