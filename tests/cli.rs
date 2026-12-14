@@ -17,6 +17,8 @@ fn help_lists_top_level_commands() {
         .stdout(predicate::str::contains("schedule"))
         .stdout(predicate::str::contains("grades"))
         .stdout(predicate::str::contains("attendance"))
+        .stdout(predicate::str::contains("transcript"))
+        .stdout(predicate::str::contains("exams"))
         .stdout(predicate::str::contains("doctor"))
         .stdout(predicate::str::contains("completions"));
 }
@@ -29,7 +31,11 @@ fn read_commands_help_document_exit_codes() {
         &["schedule", "today", "--help"][..],
         &["schedule", "week", "--help"][..],
         &["grades", "list", "--help"][..],
+        &["grades", "summary", "--help"][..],
         &["attendance", "summary", "--help"][..],
+        &["attendance", "show", "--help"][..],
+        &["transcript", "show", "--help"][..],
+        &["exams", "list", "--help"][..],
     ] {
         simaster()
             .args(args)
@@ -37,6 +43,39 @@ fn read_commands_help_document_exit_codes() {
             .success()
             .stdout(predicate::str::contains("Exit codes:"));
     }
+}
+
+#[test]
+fn semester_flag_is_offered_only_on_semester_scoped_reads() {
+    for args in [
+        &["schedule", "week", "--help"][..],
+        &["grades", "list", "--help"][..],
+        &["grades", "summary", "--help"][..],
+        &["attendance", "summary", "--help"][..],
+        &["attendance", "show", "--help"][..],
+        &["exams", "list", "--help"][..],
+    ] {
+        simaster()
+            .args(args)
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("--semester <LABEL>"));
+    }
+    for args in [
+        &["schedule", "today", "--help"][..],
+        &["transcript", "show", "--help"][..],
+    ] {
+        simaster()
+            .args(args)
+            .assert()
+            .success()
+            .stdout(predicate::str::contains("--semester").not());
+    }
+    simaster()
+        .args(["attendance", "show"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("<COURSE_CODE>"));
 }
 
 #[test]

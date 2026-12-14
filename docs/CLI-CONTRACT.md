@@ -19,7 +19,11 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster schedule today` | available | web / vnext-gateway | Today's class schedule (`vnext-gateway` is `experimental`). |
 | `simaster schedule week` | available | web | Weekly class schedule (`NOT_IMPLEMENTED` without a web session). |
 | `simaster grades list` | available | web | Course grades (`NOT_IMPLEMENTED` without a web session). |
+| `simaster grades summary` | available | web | IPS and IPK (`NOT_IMPLEMENTED` without a web session). |
 | `simaster attendance summary` | available | web | Per-course attendance summary (`NOT_IMPLEMENTED` without a web session). |
+| `simaster attendance show <course-code>` | available | web | Per-meeting attendance for one course (`NOT_IMPLEMENTED` without a web session). |
+| `simaster transcript show` | available | web | Provisional transcript (`NOT_IMPLEMENTED` without a web session). |
+| `simaster exams list` | available | web | Midterm and final exam schedule (`NOT_IMPLEMENTED` without a web session). |
 
 Login accepts `--method auto|web|browser`. Auto chooses browser when
 `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an optional
@@ -41,6 +45,15 @@ browser interaction, it can switch to PKCE with a configured client ID.
 | `--version`, `-V` | Print `simaster <version>` and exit 0. |
 
 A flag not in this table is not accepted. New flags update this table and the command help in the same change.
+
+| Command flag | Commands | Effect |
+|---|---|---|
+| `--semester <LABEL>` | `schedule week`, `grades list`, `grades summary`, `attendance summary`, `attendance show`, `exams list` | Read the named semester instead of the current one. |
+
+`--semester` matches the SIMASTER semester label, ignoring case, extra
+spaces, and a leading `Semester` (`"Gasal 2024/2025"` matches `Semester Gasal
+2024/2025`). An unknown label fails with `NOT_FOUND` and lists the available
+labels. `schedule today` always reads the current semester.
 
 ## Output rules
 
@@ -92,24 +105,55 @@ and `meta.fetched_at` to an RFC 3339 UTC timestamp, never print a token, and
 fail with `UPSTREAM_CHANGED` (exit 5) if required fields are missing or the
 upstream status is unexpected.
 
-All read commands cover the current semester. For `schedule today --json` and
+Semester-scoped read commands cover the current semester unless
+`--semester` is given. For `schedule today --json` and
 `schedule week --json`, `data` is an array of class sessions with
 `course_code`, `course_name`, `class`, `day` (English weekday, e.g. `Monday`),
 `time` (`HH:MM-HH:MM`), `room`, and `lecturer` (several lecturers joined by
 `; `). A course that meets twice a week yields two sessions; a course with no
-scheduled sessions (thesis, internship) yields none. For `grades list --json`,
-`data` is an array of objects with `semester`, `course_code`, `course_name`,
-`credits`, and nullable `grade` and `grade_point` (both `null` until the grade
-is published). For `attendance summary --json`, `data` is an array of objects
-with `course_code`, `course_name`, `attended`, `total`, and `percentage`;
-courses with no recorded meetings are omitted.
-All four read commands use the web session adapter (`meta.source = "web"`) when
+scheduled sessions (thesis, internship) yields none.
+
+For `grades list --json`, `data` is an array of objects with `semester` (the
+SIMASTER label, e.g. `Semester Gasal 2024/2025`), `course_code`,
+`course_name`, `credits`, and nullable `grade` and `grade_point` (both `null`
+until the grade is published). For `grades summary --json`, `data` is an
+object with `semester`, `semester_grade_points`, `semester_credits`, `ips`,
+`cumulative_grade_points`, `cumulative_credits`, and `ipk`, as printed under
+the semester's grades; each group of three is `null` while SIMASTER prints it
+empty.
+
+For `attendance summary --json`, `data` is an array of objects with
+`course_code`, `course_name`, `attended`, `total`, and `percentage`; courses
+with no recorded meetings are omitted. For `attendance show <course-code>
+--json`, `data` is one object with those fields plus `class` and `meetings`,
+an array of objects with `meeting`, `date` (`YYYY-MM-DD`), `time`
+(`HH:MM-HH:MM`), `room`, `status`, `method`, `check_in`, and `note`.
+`status` is `present`, `excused`, `removed` (taken off by the lecturer), or
+`not_recorded`; `present` and `excused` meetings add up to `attended`.
+`not_recorded` covers both an absence and a meeting that did not count toward
+`total`, which SIMASTER does not distinguish. `method` is `qr`, `lecturer`, or
+`admin` for `present` meetings and `null` otherwise; `check_in` (`HH:MM`) and
+`note` are nullable. A course code that is not in the semester, or has no
+recorded meetings, fails with `NOT_FOUND`.
+
+For `transcript show --json`, `data` is an object with `credits`,
+`grade_points`, and `ipk` (from the transcript's IPK line, `null` when it is
+empty) and `courses`, an array of objects with `course_code`, `course_name`,
+`credits`, and nullable `grade`. The transcript covers all semesters and has
+no `--semester` flag.
+
+For `exams list --json`, `data` is an array of objects with `course_code`,
+`course_name`, `class`, `kind` (`UTS` midterm or `UAS` final), `date`
+(`YYYY-MM-DD`), `time` (`HH:MM-HH:MM`), `room`, and nullable `seat`; courses
+without a scheduled exam are omitted.
+
+All read commands use the web session adapter (`meta.source = "web"`) when
 a web session cookie is stored. When only an official UGM ID access token is
 stored, `schedule today` falls back to the experimental vNext gateway adapter
 (`meta.source = "vnext-gateway"`, with a warning in `meta.warnings`), while
-`schedule week`, `grades list`, and `attendance summary` return
-`NOT_IMPLEMENTED` (exit 1) until their upstream contracts are established.
-Missing fields, changed HTML tables, or unexpected statuses return
+every other read command returns `NOT_IMPLEMENTED` (exit 1) until its
+upstream contract is established. Missing fields, changed HTML tables,
+unknown attendance statuses, or unexpected statuses return
 `UPSTREAM_CHANGED` (exit 5).
 
 ## Exit codes

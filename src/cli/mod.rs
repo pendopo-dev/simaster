@@ -41,10 +41,14 @@ pub enum Command {
     Profile(profile::Profile),
     /// View your class schedule.
     Schedule(academic::Schedule),
-    /// View your recorded course grades.
+    /// View your course grades and grade point averages.
     Grades(academic::Grades),
-    /// View your course attendance summary.
+    /// View your course attendance.
     Attendance(academic::Attendance),
+    /// View your provisional transcript.
+    Transcript(academic::Transcript),
+    /// View your exam schedule.
+    Exams(academic::Exams),
     /// Run offline diagnostics.
     Doctor(doctor::Doctor),
     /// Generate shell completions.
@@ -59,6 +63,8 @@ pub fn run(cli: Cli) -> Result<(), Error> {
         Command::Schedule(schedule) => academic::run_schedule(&schedule, cli.json),
         Command::Grades(grades) => academic::run_grades(&grades, cli.json),
         Command::Attendance(attendance) => academic::run_attendance(&attendance, cli.json),
+        Command::Transcript(transcript) => academic::run_transcript(&transcript, cli.json),
+        Command::Exams(exams) => academic::run_exams(&exams, cli.json),
         Command::Doctor(doctor) => doctor::run(doctor, cli.json),
         Command::Completions(completions) => completions::run(&completions),
     }

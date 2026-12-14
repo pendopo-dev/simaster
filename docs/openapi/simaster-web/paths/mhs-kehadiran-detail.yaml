@@ -1,0 +1,31 @@
+get:
+  operationId: mhsKehadiranDetail
+  tags: [akademik]
+  summary: Per-meeting attendance for one course.
+  description: |
+    Linked from each course row's Detail cell on the attendance page; backs
+    `attendance show`. A full page whose `.panel-title` holds the course code,
+    name, and lecturers, followed by a table with columns Pertemuan Ke, Tanggal
+    (`Kamis, 15 Agustus 2024`), Mulai, Selesai, Ruang, Jam Masuk (check-in time,
+    QR only), Status, and Keterangan. Observed Status values: `QR`, `Ditambah
+    Dosen`, `Ditambah Admin`, `Ijin`, `Dihapus Dosen`, or empty. `QR`,
+    `Ditambah *`, and `Ijin` rows add up to the course's Jumlah Kehadiran;
+    `Dihapus Dosen` and empty rows do not.
+  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issue #74; all detail pages of four semesters parsed; redacted fixture tests/fixtures/mock-web-attendance-detail.html'
+  x-status: unverified
+  x-live-tested: true
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: Opaque per-session course identifier from the attendance row link. Never record it.
+      schema: { type: string }
+  responses:
+    '200':
+      description: Page (HTML).
+      content:
+        text/html:
+          schema:
+            $ref: '../components/schemas/HtmlBody.yaml'
+    default:
+      $ref: '../components/responses/UnexpectedError.yaml'

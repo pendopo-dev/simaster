@@ -5,7 +5,8 @@ get:
   description: |
     Called by the `#sesiId` change handler on the KHS page; returns the same
     grades table, IPS, and IPK markup as `view` for the chosen semester.
-  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issue #72'
+    Backs `grades list --semester` and `grades summary --semester`.
+  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issues #72 and #74; fragment fixture tests/fixtures/mock-web-grades-content.html'
   x-status: unverified
   x-live-tested: true
   parameters:

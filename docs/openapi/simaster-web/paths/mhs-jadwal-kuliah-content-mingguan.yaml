@@ -4,8 +4,9 @@ get:
   summary: Schedule table for one semester.
   description: |
     Called by the `#sesiId` change handler on the schedule page; returns the
-    same table markup as `view` for the chosen semester.
-  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issue #72'
+    same table markup as `view` for the chosen semester. Backs `schedule
+    week --semester`.
+  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issues #72 and #74'
   x-status: unverified
   x-live-tested: true
   parameters:
