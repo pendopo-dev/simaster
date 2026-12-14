@@ -8,7 +8,7 @@ pub mod completions;
 pub mod doctor;
 pub mod profile;
 
-pub const READ_EXIT_CODES: &str = "Exit codes: 1 local IO or not implemented, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.";
+pub const READ_EXIT_CODES: &str = "Exit codes: 1 local IO, not found, or not implemented, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.";
 
 #[derive(Debug, Parser)]
 #[command(

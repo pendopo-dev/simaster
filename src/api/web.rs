@@ -102,11 +102,14 @@ pub(super) fn fetch_attendance_detail(
         .into_iter()
         .find(|row| row.summary.course_code.eq_ignore_ascii_case(course_code))
         .ok_or_else(|| Error::NotFound(format!("course {course_code} is not in {label}")))?;
-    let Some(detail_path) = row.detail_path else {
+    if !row.recorded {
         return Err(Error::NotFound(format!(
             "no attendance is recorded for {course_code} in {label}"
         )));
-    };
+    }
+    let detail_path = row.detail_path.ok_or(Error::Upstream(
+        "attendance detail link missing from SIMASTER web HTML",
+    ))?;
     let meetings = parse_attendance_detail_html(&web.get_html(&detail_path)?)?;
     Ok(AttendanceDetail {
         summary: row.summary,
@@ -474,14 +477,13 @@ pub(super) fn parse_transcript_html(html: &str) -> Result<Transcript, Error> {
 /// Parse the midterm and final exam tables. Courses without an exam date yield no entry.
 ///
 /// Each table follows its own heading block (`Jadwal Ujian Tengah Semester`
-/// or `Jadwal Ujian Akhir Semester`) in document order.
+/// or `Jadwal Ujian Akhir Semester`) in document order. Both sections must be present.
 pub(super) fn parse_exams_html(html: &str) -> Result<Vec<ExamEntry>, Error> {
     let document = Html::parse_document(html);
     let block_sel = Selector::parse("div.col-md-12").expect("valid selector");
-    let table_sel = Selector::parse("table").expect("valid selector");
     let mut entries = Vec::new();
     let mut kind = None;
-    let mut sections = 0;
+    let (mut midterm, mut final_exam) = (false, false);
     for block in document.select(&block_sel) {
         match cell_lines(block).join(" ").as_str() {
             "Jadwal Ujian Tengah Semester" => kind = Some(ExamKind::Midterm),
@@ -490,15 +492,15 @@ pub(super) fn parse_exams_html(html: &str) -> Result<Vec<ExamEntry>, Error> {
                 let Some(kind) = kind.take() else {
                     continue;
                 };
-                if block.select(&table_sel).next().is_none() {
-                    return Err(Error::Upstream("exam table missing from SIMASTER web HTML"));
+                match kind {
+                    ExamKind::Midterm => midterm = true,
+                    ExamKind::Final => final_exam = true,
                 }
-                sections += 1;
                 entries.extend(parse_exam_table(block, kind)?);
             }
         }
     }
-    if sections == 0 {
+    if !(midterm && final_exam) {
         return Err(Error::Upstream(
             "exam schedule sections missing from SIMASTER web HTML",
         ));

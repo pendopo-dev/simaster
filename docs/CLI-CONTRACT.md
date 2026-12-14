@@ -145,7 +145,8 @@ no `--semester` flag.
 For `exams list --json`, `data` is an array of objects with `course_code`,
 `course_name`, `class`, `kind` (`UTS` midterm or `UAS` final), `date`
 (`YYYY-MM-DD`), `time` (`HH:MM-HH:MM`), `room`, and nullable `seat`; courses
-without a scheduled exam are omitted.
+without a scheduled exam are omitted. A page missing either the midterm or the
+final section fails with `UPSTREAM_CHANGED`.
 
 All read commands use the web session adapter (`meta.source = "web"`) when
 a web session cookie is stored. When only an official UGM ID access token is

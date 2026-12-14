@@ -643,6 +643,35 @@ fn attendance_show_follows_the_course_detail_link() {
         assert!(matches!(err, Error::NotFound(_)), "{code}: got {err:?}");
     }
 
+    // A recorded course whose detail link moved is an upstream change, not a missing course.
+    let (mut client, handle) = serve_web_pages(vec![(
+        "/akademik/mhs_kehadiran/view",
+        ATTENDANCE_HTML.replace("/mhs_kehadiran/detail/", "/mhs_kehadiran/rincian/"),
+    )]);
+    let err = fetch_attendance_detail(&mut client, "MII212201", None).unwrap_err();
+    handle.join().unwrap();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+
+    // With --semester, the detail link comes from the semester's content fragment.
+    let (mut client, handle) = serve_web_pages(vec![
+        (
+            "/akademik/mhs_kehadiran/view",
+            with_semester_token(ATTENDANCE_HTML, "Semester Genap 2024/2025", "GENAP-TOKEN"),
+        ),
+        (
+            "/akademik/mhs_kehadiran/content/GENAP-TOKEN",
+            ATTENDANCE_HTML.to_owned(),
+        ),
+        (
+            "/akademik/mhs_kehadiran/detail/REDACTED=",
+            ATTENDANCE_DETAIL_HTML.to_owned(),
+        ),
+    ]);
+    let detail =
+        fetch_attendance_detail(&mut client, "MII212201", Some("genap 2024/2025")).unwrap();
+    handle.join().unwrap();
+    assert_eq!(detail.meetings.len(), 14);
+
     let changed = ATTENDANCE_DETAIL_HTML.replace(">Ditambah Admin<", ">Sakit<");
     let err = web::parse_attendance_detail_html(&changed).unwrap_err();
     assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
@@ -678,7 +707,12 @@ fn exams_parse_both_sections_and_skip_undated_courses() {
     let changed = EXAMS_HTML.replace("2 Oktober 2024", "2 October 2024");
     let err = web::parse_exams_html(&changed).unwrap_err();
     assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
-    let changed = EXAMS_HTML.replace("Jadwal Ujian", "Ujian");
-    let err = web::parse_exams_html(&changed).unwrap_err();
-    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+    for (from, to) in [
+        ("Jadwal Ujian", "Ujian"),
+        ("Jadwal Ujian Akhir Semester", "Jadwal UAS"),
+    ] {
+        let changed = EXAMS_HTML.replace(from, to);
+        let err = web::parse_exams_html(&changed).unwrap_err();
+        assert!(matches!(err, Error::Upstream(_)), "{to}: got {err:?}");
+    }
 }
