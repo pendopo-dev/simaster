@@ -6,10 +6,6 @@ pub enum Error {
     #[error(transparent)]
     Auth(#[from] crate::auth::Error),
 
-    /// The command exists but its behavior has not landed yet.
-    #[error("{0} is not implemented yet")]
-    NotImplemented(&'static str),
-
     /// Configuration is missing or invalid.
     #[error("configuration error: {0}")]
     Config(String),
@@ -31,13 +27,17 @@ impl Error {
     /// Process exit code for this error.
     pub fn exit_code(&self) -> ExitCode {
         match self {
-            Self::Auth(crate::auth::Error::Failed(_) | crate::auth::Error::BrowserRequired) => {
-                ExitCode::from(3)
-            }
+            Self::Auth(
+                crate::auth::Error::Required
+                | crate::auth::Error::Expired
+                | crate::auth::Error::Failed(_)
+                | crate::auth::Error::BrowserRequired,
+            ) => ExitCode::from(3),
             Self::Auth(crate::auth::Error::Network | crate::auth::Error::RateLimited) => {
                 ExitCode::from(4)
             }
             Self::Auth(crate::auth::Error::Upstream(_)) => ExitCode::from(5),
+            Self::Auth(crate::auth::Error::PermissionDenied) => ExitCode::from(6),
             _ => ExitCode::FAILURE,
         }
     }

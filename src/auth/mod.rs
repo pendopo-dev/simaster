@@ -19,11 +19,17 @@ pub enum Error {
     BrowserRequired,
     #[error("CONFIG: set SIMASTER_CLIENT_ID to a registered UGM ID public client ID")]
     ClientId,
+    #[error("AUTH_REQUIRED: not signed in; run `simaster auth login`")]
+    Required,
+    #[error("AUTH_EXPIRED: session expired; run `simaster auth login`")]
+    Expired,
     #[error("AUTH_FAILED: {0}")]
     Failed(&'static str),
-    #[error("NETWORK: login request failed")]
+    #[error("PERMISSION_DENIED: UGM ID refused access; check granted scopes")]
+    PermissionDenied,
+    #[error("NETWORK: request failed")]
     Network,
-    #[error("RATE_LIMITED: the login service asked the client to slow down")]
+    #[error("RATE_LIMITED: the upstream service asked the client to slow down")]
     RateLimited,
     #[error("UPSTREAM_CHANGED: {0}")]
     Upstream(&'static str),
@@ -112,6 +118,22 @@ impl SessionStore {
         match self.0.delete_credential() {
             Ok(()) => Ok(true),
             Err(keyring::Error::NoEntry) => Ok(false),
+            Err(_) => Err(Error::Storage),
+        }
+    }
+
+    /// Read a non-expired access token for authenticated UGM ID API requests.
+    pub fn access_token(&self) -> Result<String, Error> {
+        match self.0.get_secret() {
+            Ok(bytes) => {
+                let session: Session =
+                    serde_json::from_slice(&bytes).map_err(|_| Error::Storage)?;
+                if session.expires_at_unix <= unix_time().as_secs() {
+                    return Err(Error::Expired);
+                }
+                Ok(session.access_token)
+            }
+            Err(keyring::Error::NoEntry) => Err(Error::Required),
             Err(_) => Err(Error::Storage),
         }
     }

@@ -34,6 +34,11 @@ pub struct Cli {
 pub enum Command {
     /// Authenticate with SIMASTER.
     Auth(auth::Auth),
+    /// Show the authenticated user's basic identity via UGM ID.
+    #[command(after_help = "Example: simaster whoami --json\n\
+        Related: simaster auth login, simaster auth status, simaster profile show\n\
+        Exit codes: 1 local IO, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.")]
+    Whoami,
     /// Inspect your SIMASTER profile.
     Profile(profile::Profile),
     /// Run offline diagnostics.
@@ -46,7 +51,8 @@ pub enum Command {
 pub fn run(cli: Cli) -> Result<(), Error> {
     match cli.command {
         Command::Auth(auth) => auth::run(auth, cli.json),
-        Command::Profile(profile) => profile::run(profile),
+        Command::Whoami => profile::run_whoami(cli.json),
+        Command::Profile(profile) => profile::run(profile, cli.json),
         Command::Doctor(doctor) => doctor::run(doctor, cli.json),
         Command::Completions(completions) => completions::run(completions),
     }
