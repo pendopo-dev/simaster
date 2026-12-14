@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use chrono::{SecondsFormat, Utc};
+use jiff::Timestamp;
 use serde::Serialize;
 
 use crate::error::Error;
@@ -24,7 +24,7 @@ pub fn envelope<T: Serialize>(data: T, source: &'static str, warnings: Vec<Strin
         schema_version: 1,
         data,
         meta: Meta {
-            fetched_at: Some(Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true)),
+            fetched_at: Some(Timestamp::now().strftime("%Y-%m-%dT%H:%M:%SZ").to_string()),
             source,
             warnings,
         },

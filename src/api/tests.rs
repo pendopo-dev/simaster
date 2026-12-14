@@ -1,6 +1,6 @@
 use std::thread;
 
-use chrono::{TimeZone, Utc};
+use jiff::Timestamp;
 use serde_json::json;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
@@ -119,11 +119,11 @@ fn serve_vnext_once(
 #[test]
 fn weekday_uses_wib_offset_not_utc() {
     // 2026-01-05 23:30 UTC (Monday) is 2026-01-06 06:30 WIB (Tuesday).
-    let before_7am_wib = Utc.with_ymd_and_hms(2026, 1, 5, 23, 30, 0).unwrap();
+    let before_7am_wib = "2026-01-05T23:30:00Z".parse::<Timestamp>().unwrap();
     assert_eq!(weekday_in_wib(before_7am_wib), "Tuesday");
 
     // 2026-01-06 00:30 UTC (Tuesday) is 2026-01-06 07:30 WIB (Tuesday).
-    let after_7am_wib = Utc.with_ymd_and_hms(2026, 1, 6, 0, 30, 0).unwrap();
+    let after_7am_wib = "2026-01-06T00:30:00Z".parse::<Timestamp>().unwrap();
     assert_eq!(weekday_in_wib(after_7am_wib), "Tuesday");
 }
 

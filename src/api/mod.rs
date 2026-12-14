@@ -9,7 +9,7 @@
 mod vnext;
 mod web;
 
-use chrono::{DateTime, Datelike, FixedOffset, Utc, Weekday};
+use jiff::{Timestamp, civil::Weekday, tz::Offset};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -18,7 +18,7 @@ use crate::{
 };
 
 const VNEXT_EXPERIMENTAL_WARNING: &str = "vnext-gateway adapter is experimental and unverified; official-token acceptance is unconfirmed";
-const WIB_OFFSET_SECS: i32 = 7 * 3_600;
+const WIB: Offset = Offset::constant(7);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DataSource {
@@ -76,7 +76,7 @@ pub fn schedule_today(
     web_client: &mut Web,
     store: &SessionStore,
 ) -> Result<ReadResponse<Vec<ScheduleEntry>>, Error> {
-    let day = weekday_in_wib(Utc::now());
+    let day = weekday_in_wib(Timestamp::now());
     read(
         web_client,
         store,
@@ -139,16 +139,15 @@ fn read<T>(
     })
 }
 
-fn weekday_in_wib(now: DateTime<Utc>) -> &'static str {
-    let wib = FixedOffset::east_opt(WIB_OFFSET_SECS).expect("valid UTC+7 offset");
-    match now.with_timezone(&wib).weekday() {
-        Weekday::Mon => "Monday",
-        Weekday::Tue => "Tuesday",
-        Weekday::Wed => "Wednesday",
-        Weekday::Thu => "Thursday",
-        Weekday::Fri => "Friday",
-        Weekday::Sat => "Saturday",
-        Weekday::Sun => "Sunday",
+fn weekday_in_wib(now: Timestamp) -> &'static str {
+    match WIB.to_datetime(now).weekday() {
+        Weekday::Monday => "Monday",
+        Weekday::Tuesday => "Tuesday",
+        Weekday::Wednesday => "Wednesday",
+        Weekday::Thursday => "Thursday",
+        Weekday::Friday => "Friday",
+        Weekday::Saturday => "Saturday",
+        Weekday::Sunday => "Sunday",
     }
 }
 
