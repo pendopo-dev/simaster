@@ -1,25 +1,22 @@
 get:
   operationId: mhsKhsContent
   tags: [akademik]
-  summary: Transcript document content.
+  summary: Grades table for one semester.
   description: |
-    Returns a transcript document referenced by the KHS page. The `{token}`
-    path parameter is an opaque encrypted identifier taken from the KHS page
-    HTML — it is per-session and must never be recorded. Observed responses
-    were HTML (a document viewer, ~6–13 KB); the underlying document bytes,
-    if any, were not captured.
-  x-provenance: 'HAR captures 2026-11-11, recorded in issue #52'
+    Called by the `#sesiId` change handler on the KHS page; returns the same
+    grades table, IPS, and IPK markup as `view` for the chosen semester.
+  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issue #72'
   x-status: unverified
   x-live-tested: true
   parameters:
     - name: token
       in: path
       required: true
-      description: Opaque encrypted document identifier from the KHS page HTML.
+      description: Opaque per-session semester identifier from the page's `#sesiId` options. Never record it.
       schema: { type: string }
   responses:
     '200':
-      description: Document viewer page (HTML).
+      description: HTML fragment that replaces the page's content area.
       content:
         text/html:
           schema:

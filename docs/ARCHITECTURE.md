@@ -16,7 +16,7 @@ src/
 │   └── mod.rs   UGM ID `/api/me` identity and `/user/me` profile queries
 ├── api/
 │   ├── mod.rs   Adapter selection and domain models (`schedule`, `grades`, `attendance`)
-│   ├── web.rs   SIMASTER web HTML table parsers (`unverified`, `live-tested: no`)
+│   ├── web.rs   SIMASTER web HTML table parsers (`unverified`, `live-tested: yes`, manual capture in #72)
 │   └── vnext.rs SIMASTER vNext `schedule today` adapter (`experimental`, `unverified`, `live-tested: no`)
 └── cli/         Argument parsing, browser and loopback, JSON and terminal output
 ```

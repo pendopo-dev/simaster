@@ -1,17 +1,19 @@
 get:
   operationId: mhsKhsView
   tags: [akademik]
-  summary: Transcript of grades (KHS) page.
+  summary: Semester grades (KHS) page.
   description: |
-    The KHS page (~9 KB HTML). Lists transcript documents; each document is
-    opened through `/akademik/mhs_khs/content/{token}`. Candidate backing
-    page for a future `grades` command; content requires HTML parsing.
-  x-provenance: 'HAR captures 2026-11-11, recorded in issue #52'
+    Current-semester grades; backs `grades list`. A `#sesiId` select lists
+    semesters (selected = current). The table has columns No, Kode,
+    Mata Kuliah (`<b>name</b><br>Kelas: X`), SKS, Ke, Nilai (letter, empty
+    until published), Bobot, Nilai SKS, and Proses Nilai, then a
+    `colspan="3"` "Jumlah SKS" total row. IPS and IPK follow the table.
+  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issue #72; redacted fixture tests/fixtures/mock-web-grades.html'
   x-status: unverified
   x-live-tested: true
   responses:
     '200':
-      description: KHS page (HTML).
+      description: Page (HTML).
       content:
         text/html:
           schema:

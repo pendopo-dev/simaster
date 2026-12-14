@@ -121,19 +121,15 @@ fn format_grades(entries: &[GradeEntry]) -> String {
     if entries.is_empty() {
         return "No grades recorded.\n".to_owned();
     }
-    let mut out = String::from("SEMESTER          CODE    SKS  GRADE  POINT  COURSE\n");
+    let mut out = String::from("SEMESTER                 CODE       SKS  GRADE  POINT  COURSE\n");
     for entry in entries {
         let point = entry
             .grade_point
             .map_or_else(|| "-".to_owned(), |value| format!("{value:.2}"));
-        let grade = if entry.grade.is_empty() {
-            "-"
-        } else {
-            &entry.grade
-        };
+        let grade = entry.grade.as_deref().unwrap_or("-");
         let _ = writeln!(
             out,
-            "{:<17} {:<7} {:<4} {:<6} {:<6} {}",
+            "{:<24} {:<10} {:<4} {:<6} {:<6} {}",
             entry.semester, entry.course_code, entry.credits, grade, point, entry.course_name
         );
     }
@@ -191,30 +187,31 @@ mod tests {
     fn grades_human_and_json_match_contract() {
         let entries = vec![
             GradeEntry {
-                semester: "2025/2026 Ganjil".to_owned(),
-                course_code: "CS101".to_owned(),
-                course_name: "Algorithms and Data Structures".to_owned(),
+                semester: "Semester Gasal 2024/2025".to_owned(),
+                course_code: "MII212501".to_owned(),
+                course_name: "Basis Data".to_owned(),
                 credits: 3,
-                grade: "A".to_owned(),
+                grade: Some("A".to_owned()),
                 grade_point: Some(4.0),
             },
             GradeEntry {
-                semester: "2025/2026 Genap".to_owned(),
-                course_code: "CS499".to_owned(),
-                course_name: "Thesis".to_owned(),
+                semester: "Semester Gasal 2024/2025".to_owned(),
+                course_code: "PACS262702".to_owned(),
+                course_name: "Tugas Akhir".to_owned(),
                 credits: 6,
-                grade: String::new(),
+                grade: None,
                 grade_point: None,
             },
         ];
         let human = format_grades(&entries);
-        assert!(human.contains("CS101"));
+        assert!(human.contains("MII212501"));
         assert!(human.contains("4.00"));
-        assert!(human.contains("CS499"));
+        assert!(human.contains("PACS262702"));
 
         let envelope = serde_json::to_value(output::envelope(entries, "web", Vec::new())).unwrap();
         assert_eq!(envelope["schema_version"], 1);
         assert_eq!(envelope["data"][0]["grade"], "A");
+        assert!(envelope["data"][1]["grade"].is_null());
         assert!(envelope["data"][1]["grade_point"].is_null());
     }
 

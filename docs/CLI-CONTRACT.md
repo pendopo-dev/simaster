@@ -92,12 +92,17 @@ and `meta.fetched_at` to an RFC 3339 UTC timestamp, never print a token, and
 fail with `UPSTREAM_CHANGED` (exit 5) if required fields are missing or the
 upstream status is unexpected.
 
-For `schedule today --json` and `schedule week --json`, `data` is an array of
-objects with `course_code`, `course_name`, `class`, `day`, `time`, `room`, and
-`lecturer`. For `grades list --json`, `data` is an array of objects with
-`semester`, `course_code`, `course_name`, `credits`, `grade`, and nullable
-`grade_point`. For `attendance summary --json`, `data` is an array of objects
-with `course_code`, `course_name`, `attended`, `total`, and `percentage`.
+All read commands cover the current semester. For `schedule today --json` and
+`schedule week --json`, `data` is an array of class sessions with
+`course_code`, `course_name`, `class`, `day` (English weekday, e.g. `Monday`),
+`time` (`HH:MM-HH:MM`), `room`, and `lecturer` (several lecturers joined by
+`; `). A course that meets twice a week yields two sessions; a course with no
+scheduled sessions (thesis, internship) yields none. For `grades list --json`,
+`data` is an array of objects with `semester`, `course_code`, `course_name`,
+`credits`, and nullable `grade` and `grade_point` (both `null` until the grade
+is published). For `attendance summary --json`, `data` is an array of objects
+with `course_code`, `course_name`, `attended`, `total`, and `percentage`;
+courses with no recorded meetings are omitted.
 All four read commands use the web session adapter (`meta.source = "web"`) when
 a web session cookie is stored. When only an official UGM ID access token is
 stored, `schedule today` falls back to the experimental vNext gateway adapter

@@ -59,7 +59,7 @@ pub struct GradeEntry {
     pub course_code: String,
     pub course_name: String,
     pub credits: u8,
-    pub grade: String,
+    pub grade: Option<String>,
     pub grade_point: Option<f64>,
 }
 

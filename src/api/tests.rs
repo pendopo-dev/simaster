@@ -7,7 +7,8 @@ use tiny_http::{Header, Method, Response, Server, StatusCode};
 use crate::{
     Error,
     api::{
-        attendance_summary, grades_list, schedule_week, vnext,
+        AttendanceEntry, GradeEntry, ScheduleEntry, attendance_summary, grades_list, schedule_week,
+        vnext,
         web::{
             self, fetch_attendance, fetch_grades, fetch_schedule_today_for_day, fetch_schedule_week,
         },
@@ -131,7 +132,7 @@ fn weekday_uses_wib_offset_not_utc() {
 fn web_schedule_week_and_today_parse_fixture() {
     let fixture = include_str!("../../tests/fixtures/mock-web-schedule.html");
     let (origin, handle) = serve_web_once(
-        "/akademik/mhs_krs/view",
+        "/akademik/mhs_jadwal_kuliah/view",
         "simaster-ugm_sess=mock-cookie",
         200,
         None,
@@ -140,12 +141,28 @@ fn web_schedule_week_and_today_parse_fixture() {
     let mut client = mock_web(&origin, Some("mock-cookie"));
     let week = fetch_schedule_week(&mut client).unwrap();
     handle.join().unwrap();
-    assert_eq!(week.len(), 2);
-    assert_eq!(week[0].course_code, "CS101");
-    assert_eq!(week[1].day, "Wednesday");
+    // 3 single-session courses + 2 two-session courses; the thesis row has no session.
+    assert_eq!(week.len(), 7);
+    assert_eq!(
+        week[0],
+        ScheduleEntry {
+            course_code: "MII212201".to_owned(),
+            course_name: "Analisis Algoritma dan Kompleksitas".to_owned(),
+            class: "KOMB".to_owned(),
+            day: "Thursday".to_owned(),
+            time: "14:30-17:00".to_owned(),
+            room: "S1.204".to_owned(),
+            lecturer: "Dosen Satu, S.Kom., M.Cs.; Dosen Dua, S.Kom., M.Cs.".to_owned(),
+        }
+    );
+    assert_eq!(week[3].course_code, "MFF1011");
+    assert_eq!(week[4].course_code, "MFF1011");
+    assert_eq!(week[4].day, "Tuesday");
+    assert_eq!(week[4].room, "S1.102");
+    assert!(week.iter().all(|entry| entry.course_code != "PACS262611"));
 
     let (origin, handle) = serve_web_once(
-        "/akademik/mhs_krs/view",
+        "/akademik/mhs_jadwal_kuliah/view",
         "simaster-ugm_sess=mock-cookie",
         200,
         None,
@@ -154,8 +171,11 @@ fn web_schedule_week_and_today_parse_fixture() {
     let mut client = mock_web(&origin, Some("mock-cookie"));
     let today = fetch_schedule_today_for_day(&mut client, "Monday").unwrap();
     handle.join().unwrap();
-    assert_eq!(today.len(), 1);
-    assert_eq!(today[0].course_code, "CS101");
+    let codes: Vec<_> = today
+        .iter()
+        .map(|entry| entry.course_code.as_str())
+        .collect();
+    assert_eq!(codes, ["MII212601", "MFF1011", "MMM1101"]);
 }
 
 #[test]
@@ -171,11 +191,22 @@ fn web_grades_and_attendance_parse_fixtures() {
     let mut client = mock_web(&origin, Some("mock-cookie"));
     let grades = fetch_grades(&mut client).unwrap();
     handle.join().unwrap();
-    assert_eq!(grades.len(), 2);
-    assert_eq!(grades[0].course_code, "CS101");
-    assert_eq!(grades[0].credits, 3);
-    assert_eq!(grades[0].grade, "A");
-    assert_eq!(grades[0].grade_point, Some(4.0));
+    // 5 course rows; the "Jumlah SKS" total row is skipped.
+    assert_eq!(grades.len(), 5);
+    assert_eq!(
+        grades[1],
+        GradeEntry {
+            semester: "Semester Gasal 2024/2025".to_owned(),
+            course_code: "MII212501".to_owned(),
+            course_name: "Basis Data".to_owned(),
+            credits: 3,
+            grade: Some("A-".to_owned()),
+            grade_point: Some(3.75),
+        }
+    );
+    assert_eq!(grades[4].course_code, "PACS262611");
+    assert_eq!(grades[4].grade, None);
+    assert_eq!(grades[4].grade_point, None);
 
     let attendance_html = include_str!("../../tests/fixtures/mock-web-attendance.html");
     let (origin, handle) = serve_web_once(
@@ -188,43 +219,55 @@ fn web_grades_and_attendance_parse_fixtures() {
     let mut client = mock_web(&origin, Some("mock-cookie"));
     let attendance = fetch_attendance(&mut client).unwrap();
     handle.join().unwrap();
-    assert_eq!(attendance.len(), 2);
-    assert_eq!(attendance[0].attended, 12);
-    assert_eq!(attendance[0].total, 14);
+    // The thesis row has no recorded meetings and is skipped.
+    assert_eq!(attendance.len(), 3);
+    assert_eq!(
+        attendance[0],
+        AttendanceEntry {
+            course_code: "MII212201".to_owned(),
+            course_name: "Analisis Algoritma dan Kompleksitas".to_owned(),
+            attended: 12,
+            total: 14,
+            percentage: 85.71,
+        }
+    );
+    assert_eq!(attendance[1].percentage, 100.0);
 }
 
 #[test]
-fn web_parsers_handle_header_order_colspan_empty_comma_decimals_and_ungraded() {
-    let empty_html = r#"
-        <table>
-          <thead><tr><th>Kode</th><th>Mata Kuliah</th><th>Hadir</th><th>Total</th><th>Persentase</th></tr></thead>
-          <tbody><tr><td colspan="5">Tidak ada data</td></tr></tbody>
-        </table>
-    "#;
-    assert!(web::parse_attendance_html(empty_html).unwrap().is_empty());
+fn web_parsers_skip_empty_state_and_reject_shape_changes() {
+    let attendance_headers = "<thead><tr><th>No</th><th>Kode</th><th>Mata Kuliah</th><th>SKS</th>\
+        <th>Kelas</th><th>Dosen</th><th>Jumlah Pertemuan</th><th>Jumlah Kehadiran</th>\
+        <th>Persentase</th><th>Detail</th></tr></thead>";
+    let empty = format!(
+        "<table>{attendance_headers}<tbody><tr><td colspan=\"8\">Mohon maaf, data tidak ditemukan.</td></tr></tbody></table>"
+    );
+    assert!(web::parse_attendance_html(&empty).unwrap().is_empty());
 
-    // Reordered columns, comma decimal, and ungraded row.
-    let grades_html = r#"
-        <table>
-          <thead><tr><th>Mata Kuliah</th><th>Kode</th><th>Semester</th><th>Nilai</th><th>Bobot</th><th>SKS</th></tr></thead>
-          <tbody>
-            <tr><td>Algorithms</td><td>CS101</td><td>2025/2026 Ganjil</td><td>A-</td><td>3,75</td><td>3</td></tr>
-            <tr><td>Thesis</td><td>CS499</td><td>2025/2026 Genap</td><td></td><td>-</td><td>6</td></tr>
-          </tbody>
-        </table>
-    "#;
-    let grades = web::parse_grades_html(grades_html).unwrap();
-    assert_eq!(grades.len(), 2);
-    assert_eq!(grades[0].course_code, "CS101");
-    assert_eq!(grades[0].grade_point, Some(3.75));
-    assert_eq!(grades[1].grade, "");
-    assert_eq!(grades[1].grade_point, None);
+    let partial = format!(
+        "<table>{attendance_headers}<tbody><tr><td>1</td><td>MII212201</td><td>Analisis</td>\
+         <td>3</td><td>KOMB</td><td></td><td>14</td><td></td><td></td><td></td></tr></tbody></table>"
+    );
+    let err = web::parse_attendance_html(&partial).unwrap_err();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+
+    let schedule = include_str!("../../tests/fixtures/mock-web-schedule.html").replace(
+        "Kamis, 14:30-17:00 Ruang S1.204",
+        "Kamis 14:30-17:00 S1.204",
+    );
+    let err = web::parse_schedule_html(&schedule).unwrap_err();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+
+    let grades = include_str!("../../tests/fixtures/mock-web-grades.html")
+        .replace(" selected=\"selected\"", "");
+    let err = web::parse_grades_html(&grades).unwrap_err();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
 }
 
 #[test]
 fn web_adapter_maps_shape_change_and_error_statuses() {
     let (origin, handle) = serve_web_once(
-        "/akademik/mhs_krs/view",
+        "/akademik/mhs_jadwal_kuliah/view",
         "simaster-ugm_sess=mock-cookie",
         200,
         None,

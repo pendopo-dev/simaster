@@ -100,10 +100,16 @@ paths:
     $ref: './paths/mhs-khs-view.yaml'
   /akademik/mhs_khs/content/{token}:
     $ref: './paths/mhs-khs-content.yaml'
+  /akademik/mhs_jadwal_kuliah/view:
+    $ref: './paths/mhs-jadwal-kuliah-view.yaml'
+  /akademik/mhs_jadwal_kuliah/content_mingguan/{token}:
+    $ref: './paths/mhs-jadwal-kuliah-content-mingguan.yaml'
   /akademik/mhs_kehadiran/:
     $ref: './paths/mhs-kehadiran-index.yaml'
   /akademik/mhs_kehadiran/view:
     $ref: './paths/mhs-kehadiran-view.yaml'
+  /akademik/mhs_kehadiran/content/{token}:
+    $ref: './paths/mhs-kehadiran-content.yaml'
 components:
   securitySchemes:
     sessionCookie:
