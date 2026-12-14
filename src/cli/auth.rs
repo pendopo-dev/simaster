@@ -7,6 +7,8 @@ use clap::{Args, Subcommand, ValueEnum};
 use serde::Serialize;
 use tiny_http::{Method, Response, Server};
 
+use simaster_cli::Error as CoreError;
+
 use crate::{
     auth::{
         self, PendingLogin, SessionStatus, SessionStore,
@@ -59,13 +61,13 @@ pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
                 || matches!(method, LoginMethod::Auto) && client_id.is_none();
             if use_web {
                 match web_login(username.as_deref(), json) {
-                    Err(Error::Auth(auth::Error::BrowserRequired)) if client_id.is_some() => {}
+                    Err(Error::Core(CoreError::BrowserRequired)) if client_id.is_some() => {}
                     result => return result,
                 }
             } else if username.is_some() {
                 return Err(Error::Config("--username applies to web login".to_owned()));
             }
-            let client_id = client_id.ok_or(auth::Error::ClientId)?;
+            let client_id = client_id.ok_or(CoreError::ClientId)?;
             let pending = auth::begin_login(&client_id)?;
             let store = SessionStore::open()?;
             let server = Server::http(("127.0.0.1", 53682))
@@ -127,17 +129,18 @@ fn prompt(label: &str) -> io::Result<String> {
 /// Answer image challenges with the OCR model first; escalate to the human
 /// once a previous answer was rejected or the model came up empty. Audio
 /// challenges always reach the human.
-fn assisted_answer(challenge: Challenge) -> Result<String, auth::Error> {
+#[allow(clippy::needless_pass_by_value)]
+fn assisted_answer(challenge: Challenge) -> Result<String, CoreError> {
     if !challenge.rejected
         && let Some(answer) = ocr::classify(&challenge.bytes)
     {
         return Ok(answer);
     }
-    human_answer(challenge)
+    human_answer(&challenge)
 }
 
-fn human_answer(challenge: Challenge) -> Result<String, auth::Error> {
-    let failure = |_| auth::Error::Failed("could not display the CAPTCHA challenge");
+fn human_answer(challenge: &Challenge) -> Result<String, CoreError> {
+    let failure = |_| CoreError::Failed("could not display the CAPTCHA challenge");
     let mut file = tempfile::Builder::new()
         .suffix(challenge.extension)
         .tempfile()
@@ -147,14 +150,14 @@ fn human_answer(challenge: Challenge) -> Result<String, auth::Error> {
         eprintln!("Open the CAPTCHA file at {}.", file.path().display());
     }
     let answer = prompt("CAPTCHA answer: ")
-        .map_err(|_| auth::Error::Failed("could not read CAPTCHA answer"))?;
+        .map_err(|_| CoreError::Failed("could not read CAPTCHA answer"))?;
     if answer.is_empty() {
-        return Err(auth::Error::Failed("CAPTCHA answer is required"));
+        return Err(CoreError::Failed("CAPTCHA answer is required"));
     }
     Ok(answer)
 }
 
-fn print_web(username: &str, source: &str, json: bool) -> Result<(), Error> {
+fn print_web(username: &str, source: &'static str, json: bool) -> Result<(), Error> {
     if json {
         print_data(
             serde_json::json!({
@@ -175,7 +178,7 @@ fn browser_login(
     server: Server,
     timeout: Duration,
     open_browser: impl FnOnce(&str) -> bool,
-) -> Result<SessionStatus, auth::Error> {
+) -> Result<SessionStatus, CoreError> {
     let url = pending.authorization_url().as_str();
     if !open_browser(url) {
         eprintln!("Open this URL in your browser to continue:\n{url}");
@@ -183,11 +186,11 @@ fn browser_login(
     pending.complete(&wait_for_callback(server, timeout)?, store)
 }
 
-fn wait_for_callback(server: Server, timeout: Duration) -> Result<String, auth::Error> {
+fn wait_for_callback(server: Server, timeout: Duration) -> Result<String, CoreError> {
     let request = server
         .recv_timeout(timeout)
-        .map_err(|_| auth::Error::Failed("callback listener failed"))?
-        .ok_or(auth::Error::Failed(
+        .map_err(|_| CoreError::Failed("callback listener failed"))?
+        .ok_or(CoreError::Failed(
             "timed out waiting for the browser callback",
         ))?;
     let target = request.url().to_owned();
@@ -197,12 +200,16 @@ fn wait_for_callback(server: Server, timeout: Duration) -> Result<String, auth::
     ));
     drop(server);
     if !is_get {
-        return Err(auth::Error::Failed("expected a GET callback"));
+        return Err(CoreError::Failed("expected a GET callback"));
     }
     Ok(target)
 }
 
-fn print_status(session: Option<SessionStatus>, source: &str, json: bool) -> Result<(), Error> {
+fn print_status(
+    session: Option<SessionStatus>,
+    source: &'static str,
+    json: bool,
+) -> Result<(), Error> {
     let status = match &session {
         Some(session) if session.expired => "expired",
         Some(_) => "signed_in",
@@ -232,12 +239,8 @@ fn print_status(session: Option<SessionStatus>, source: &str, json: bool) -> Res
     Ok(())
 }
 
-fn print_data(data: impl Serialize, source: &str) -> Result<(), Error> {
-    output::print_json(&serde_json::json!({
-        "schema_version": 1,
-        "data": data,
-        "meta": {"source": source, "fetched_at": null, "warnings": []},
-    }))
+fn print_data(data: impl Serialize, source: &'static str) -> Result<(), Error> {
+    output::print_json(&output::local_envelope(data, source))
 }
 
 #[cfg(test)]
@@ -259,7 +262,7 @@ mod tests {
         );
         assert!(matches!(
             wait_for_callback(listener(), Duration::ZERO),
-            Err(auth::Error::Failed(
+            Err(CoreError::Failed(
                 "timed out waiting for the browser callback"
             ))
         ));

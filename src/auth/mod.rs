@@ -9,33 +9,9 @@ use oauth2::{CsrfToken, PkceCodeVerifier};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-pub const CALLBACK: &str = "http://127.0.0.1:53682/callback";
+use crate::Error;
 
-#[derive(Debug, thiserror::Error)]
-pub enum Error {
-    #[error(
-        "AUTH_FAILED: browser interaction is required. Use --method browser with a registered public client"
-    )]
-    BrowserRequired,
-    #[error("CONFIG: set SIMASTER_CLIENT_ID to a registered UGM ID public client ID")]
-    ClientId,
-    #[error("AUTH_REQUIRED: not signed in; run `simaster auth login`")]
-    Required,
-    #[error("AUTH_EXPIRED: session expired; run `simaster auth login`")]
-    Expired,
-    #[error("AUTH_FAILED: {0}")]
-    Failed(&'static str),
-    #[error("PERMISSION_DENIED: UGM ID refused access; check granted scopes")]
-    PermissionDenied,
-    #[error("NETWORK: request failed")]
-    Network,
-    #[error("RATE_LIMITED: the upstream service asked the client to slow down")]
-    RateLimited,
-    #[error("UPSTREAM_CHANGED: {0}")]
-    Upstream(&'static str),
-    #[error("IO: the OS keyring could not be accessed")]
-    Storage,
-}
+pub const CALLBACK: &str = "http://127.0.0.1:53682/callback";
 
 /// A one-use login attempt. Keep this in memory until the callback arrives.
 pub struct PendingLogin {

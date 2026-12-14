@@ -3,7 +3,7 @@ use std::thread;
 use tiny_http::{Header, Method, Response, Server, StatusCode};
 
 use crate::{
-    auth::{Error, SessionStore},
+    Error,
     profile::{fetch_identity, fetch_profile},
 };
 
@@ -178,28 +178,4 @@ fn missing_field_or_unexpected_status_returns_upstream_changed() {
         matches!(err, Error::Upstream(_)),
         "expected UPSTREAM_CHANGED for 502, got {err:?}"
     );
-}
-
-#[test]
-fn session_store_access_token_reports_missing_and_expired() {
-    keyring::set_default_credential_builder(keyring::mock::default_credential_builder());
-    let store = SessionStore::open().expect("mock keyring should open");
-    let _ = store.logout();
-
-    assert!(matches!(store.access_token(), Err(Error::Required)));
-
-    let expired = serde_json::json!({
-        "access_token": "old-token",
-        "subject": "mock-student",
-        "username": "mock-student",
-        "scopes": ["openid", "user.read"],
-        "expires_at_unix": 1
-    });
-    store
-        .0
-        .set_secret(&serde_json::to_vec(&expired).unwrap())
-        .unwrap();
-    assert!(matches!(store.access_token(), Err(Error::Expired)));
-
-    let _ = store.logout();
 }

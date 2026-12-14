@@ -151,3 +151,24 @@ fn browser_login_against_mock_provider() {
         assert!(store.status().unwrap().is_none());
     }
 }
+
+#[test]
+fn session_store_access_token_reports_missing_and_expired() {
+    let mock = Box::<keyring::mock::MockCredential>::default();
+    let store = SessionStore(keyring::Entry::new_with_credential(mock));
+
+    assert!(matches!(store.access_token(), Err(crate::Error::Required)));
+
+    let expired = json!({
+        "access_token": "old-token",
+        "subject": "mock-student",
+        "username": "mock-student",
+        "scopes": ["openid", "user.read"],
+        "expires_at_unix": 1
+    });
+    store
+        .0
+        .set_secret(&serde_json::to_vec(&expired).unwrap())
+        .unwrap();
+    assert!(matches!(store.access_token(), Err(crate::Error::Expired)));
+}

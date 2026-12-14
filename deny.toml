@@ -1,6 +1,11 @@
 [advisories]
 version = 2
 yanked = "warn"
+ignore = [
+    # chrono is unmaintained; it enters only through oauth2's default features.
+    # Drop this once oauth2 no longer depends on chrono.
+    { id = "RUSTSEC-2026-0543", reason = "transitive via oauth2" },
+]
 
 [licenses]
 version = 2

@@ -16,6 +16,10 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster auth logout` | available | local | Delete the local keyring session. |
 | `simaster profile show` | available | UGM ID | Full profile from `/user/me`. |
 | `simaster whoami` | available | UGM ID | Basic identity from `/api/me`. |
+| `simaster schedule today` | available | web / vnext-gateway | Today's class schedule (`vnext-gateway` is `experimental`). |
+| `simaster schedule week` | available | web | Weekly class schedule (`NOT_IMPLEMENTED` without a web session). |
+| `simaster grades list` | available | web | Course grades (`NOT_IMPLEMENTED` without a web session). |
+| `simaster attendance summary` | available | web | Per-course attendance summary (`NOT_IMPLEMENTED` without a web session). |
 
 Login accepts `--method auto|web|browser`. Auto chooses browser when
 `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an optional
@@ -87,6 +91,26 @@ and `attributes` from UGM ID `/user/me`. Both set `meta.source` to `ugm-id`
 and `meta.fetched_at` to an RFC 3339 UTC timestamp, never print a token, and
 fail with `UPSTREAM_CHANGED` (exit 5) if required fields are missing or the
 upstream status is unexpected.
+
+All read commands cover the current semester. For `schedule today --json` and
+`schedule week --json`, `data` is an array of class sessions with
+`course_code`, `course_name`, `class`, `day` (English weekday, e.g. `Monday`),
+`time` (`HH:MM-HH:MM`), `room`, and `lecturer` (several lecturers joined by
+`; `). A course that meets twice a week yields two sessions; a course with no
+scheduled sessions (thesis, internship) yields none. For `grades list --json`,
+`data` is an array of objects with `semester`, `course_code`, `course_name`,
+`credits`, and nullable `grade` and `grade_point` (both `null` until the grade
+is published). For `attendance summary --json`, `data` is an array of objects
+with `course_code`, `course_name`, `attended`, `total`, and `percentage`;
+courses with no recorded meetings are omitted.
+All four read commands use the web session adapter (`meta.source = "web"`) when
+a web session cookie is stored. When only an official UGM ID access token is
+stored, `schedule today` falls back to the experimental vNext gateway adapter
+(`meta.source = "vnext-gateway"`, with a warning in `meta.warnings`), while
+`schedule week`, `grades list`, and `attendance summary` return
+`NOT_IMPLEMENTED` (exit 1) until their upstream contracts are established.
+Missing fields, changed HTML tables, or unexpected statuses return
+`UPSTREAM_CHANGED` (exit 5).
 
 ## Exit codes
 

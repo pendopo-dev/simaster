@@ -13,9 +13,10 @@ use oauth2::{
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use url::Url;
 
-use super::{CALLBACK, Error, PendingLogin, Session, unix_time};
+use super::{CALLBACK, PendingLogin, Session, unix_time};
+use crate::Error;
 
-pub(super) const UGM_ID: &str = "https://oauth.simaster.ugm.ac.id";
+pub(crate) const UGM_ID: &str = "https://oauth.simaster.ugm.ac.id";
 const ISSUER: &str = "oauth.simaster.ugm.ac.id";
 const SCOPES: [&str; 2] = ["openid", "user.read"];
 
