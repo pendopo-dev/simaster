@@ -63,9 +63,9 @@ client and an OS keyring. See [Authentication](docs/AUTH.md) for setup.
 | `simaster profile show` | available | Full profile through UGM ID (`/user/me`). |
 | `simaster whoami` | available | Basic identity through UGM ID (`/api/me`). |
 | `simaster schedule today` | available | Today's class schedule (web adapter; experimental vNext fallback). |
-| `simaster schedule week` | available | Weekly class schedule (web adapter; experimental vNext fallback). |
-| `simaster grades list` | available | Recorded course grades (web adapter; experimental vNext fallback). |
-| `simaster attendance summary` | available | Per-course attendance summary (web adapter; experimental vNext fallback). |
+| `simaster schedule week` | available | Weekly class schedule (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster grades list` | available | Recorded course grades (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster attendance summary` | available | Per-course attendance summary (web adapter; `NOT_IMPLEMENTED` on vNext). |
 
 ## Authentication
 

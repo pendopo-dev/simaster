@@ -13,7 +13,8 @@ use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use super::{Error, unix_time};
+use super::unix_time;
+use crate::Error;
 
 const PORTAL: &str = "https://simaster.ugm.ac.id";
 const CAS: &str = "https://sso.ugm.ac.id";
@@ -66,7 +67,7 @@ impl Web {
         Self::new(PORTAL, CAS, store)
     }
 
-    fn new(portal: &str, cas: &str, store: keyring::Entry) -> Result<Self, Error> {
+    pub(crate) fn new(portal: &str, cas: &str, store: keyring::Entry) -> Result<Self, Error> {
         // SSO only negotiates TLS 1.2 with CBC suites, which rustls cannot do,
         // so the web client uses the platform TLS stack.
         let http = Client::builder()
@@ -99,9 +100,53 @@ impl Web {
         Ok(self.stored()?.map(|session| session.username))
     }
 
-    /// Read the stored session cookie without contacting the portal.
-    pub fn session_cookie(&self) -> Result<Option<String>, Error> {
-        Ok(self.stored()?.map(|session| session.cookie))
+    pub(crate) fn has_session(&self) -> Result<bool, Error> {
+        Ok(self.stored()?.is_some())
+    }
+
+    /// Fetch an authenticated portal HTML page using the stored session cookie.
+    pub(crate) fn get_html(&mut self, path: &str) -> Result<String, Error> {
+        let session = self.stored()?.ok_or(Error::Required)?;
+        self.jar.store(
+            &request_url(&self.portal),
+            &format!("{COOKIE}={}; Path=/", session.cookie),
+            unix_time().as_secs(),
+        );
+        let url = self
+            .portal
+            .join(path)
+            .map_err(|_| Error::Upstream("invalid portal path"))?;
+        let response = self.send_request(self.http.get(url), false)?;
+        let response = self.follow_for(response, false)?;
+        if response.url().origin() != self.portal.origin() {
+            return Err(Error::Expired);
+        }
+        let final_path = response.url().path().to_ascii_lowercase();
+        if final_path.contains("login")
+            || final_path.contains("signin")
+            || final_path.contains("captcha")
+            || final_path == "/"
+            || final_path == "/beranda"
+        {
+            return Err(Error::Expired);
+        }
+        match response.status().as_u16() {
+            200 => {
+                let html = response.text().map_err(|_| Error::Network)?;
+                let lower = html.to_ascii_lowercase();
+                if lower.contains("captchasound_verification")
+                    || lower.contains("/cas/login")
+                    || lower.contains("signin_simaster")
+                {
+                    return Err(Error::Expired);
+                }
+                Ok(html)
+            }
+            status => Err(crate::from_http_status(
+                status,
+                "unexpected status from SIMASTER web",
+            )),
+        }
     }
 
     pub fn logout(&mut self) -> Result<bool, Error> {
@@ -285,6 +330,14 @@ impl Web {
     }
 
     fn send(&mut self, request: RequestBuilder) -> Result<Response, Error> {
+        self.send_request(request, true)
+    }
+
+    fn send_request(
+        &mut self,
+        request: RequestBuilder,
+        for_login: bool,
+    ) -> Result<Response, Error> {
         let mut request = request.build().map_err(|_| Error::Network)?;
         let url = request.url().clone();
         let scope = request_url(&url);
@@ -300,9 +353,19 @@ impl Web {
         let response = self.http.execute(request).map_err(|_| Error::Network)?;
         match response.status() {
             StatusCode::TOO_MANY_REQUESTS => return Err(Error::RateLimited),
-            StatusCode::FORBIDDEN => return Err(Error::BrowserRequired),
+            StatusCode::FORBIDDEN => {
+                return Err(if for_login {
+                    Error::BrowserRequired
+                } else {
+                    Error::PermissionDenied
+                });
+            }
             code if code.is_server_error() => {
-                return Err(Error::Upstream("login service returned a server error"));
+                return Err(Error::Upstream(if for_login {
+                    "login service returned a server error"
+                } else {
+                    "SIMASTER web returned a server error"
+                }));
             }
             _ => {}
         }
@@ -312,13 +375,17 @@ impl Web {
                 .headers()
                 .get_all(SET_COOKIE)
                 .iter()
-                .map(|value| value.as_bytes()),
+                .map(oauth2::reqwest::header::HeaderValue::as_bytes),
             now,
         );
         Ok(response)
     }
 
-    fn follow(&mut self, mut response: Response) -> Result<Response, Error> {
+    fn follow(&mut self, response: Response) -> Result<Response, Error> {
+        self.follow_for(response, true)
+    }
+
+    fn follow_for(&mut self, mut response: Response, for_login: bool) -> Result<Response, Error> {
         for _ in 0..8 {
             if !matches!(
                 response.status(),
@@ -330,27 +397,40 @@ impl Web {
                 .headers()
                 .get(LOCATION)
                 .and_then(|value| value.to_str().ok())
-                .ok_or(Error::Upstream("missing login redirect"))?;
+                .ok_or(Error::Upstream("missing redirect location"))?;
             let mut url = response
                 .url()
                 .join(location)
-                .map_err(|_| Error::Upstream("invalid login redirect"))?;
+                .map_err(|_| Error::Upstream("invalid redirect location"))?;
             if url.scheme() == "http"
                 && self.portal.scheme() == "https"
                 && url.host_str() == self.portal.host_str()
             {
-                url.set_scheme("https")
-                    .map_err(|_| Error::BrowserRequired)?;
+                url.set_scheme("https").map_err(|_| {
+                    if for_login {
+                        Error::BrowserRequired
+                    } else {
+                        Error::Expired
+                    }
+                })?;
             }
             if ![self.portal.origin(), self.cas.origin()].contains(&url.origin())
                 || !url.username().is_empty()
                 || url.password().is_some()
             {
-                return Err(Error::BrowserRequired);
+                return Err(if for_login {
+                    Error::BrowserRequired
+                } else {
+                    Error::Expired
+                });
             }
-            response = self.send(self.http.get(url))?;
+            response = self.send_request(self.http.get(url), for_login)?;
         }
-        Err(Error::BrowserRequired)
+        Err(if for_login {
+            Error::BrowserRequired
+        } else {
+            Error::Upstream("too many redirects from SIMASTER web")
+        })
     }
 }
 

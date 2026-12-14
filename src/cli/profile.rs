@@ -4,9 +4,8 @@ use simaster_cli::{
     profile::{self, Identity, UserProfile},
 };
 
-use crate::{error::Error, output};
+use crate::{cli::READ_EXIT_CODES, error::Error, output};
 
-/// Profile commands.
 #[derive(Debug, Args)]
 pub struct Profile {
     #[command(subcommand)]
@@ -16,13 +15,10 @@ pub struct Profile {
 #[derive(Debug, Subcommand)]
 enum ProfileCommand {
     /// Show the authenticated user's full SIMASTER profile via UGM ID.
-    #[command(after_help = "Example: simaster profile show --json\n\
-        Related: simaster auth login, simaster whoami\n\
-        Exit codes: 1 local IO, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.")]
+    #[command(after_help = READ_EXIT_CODES)]
     Show,
 }
 
-/// Run `simaster whoami`.
 pub fn run_whoami(json: bool) -> Result<(), Error> {
     let store = SessionStore::open()?;
     let identity = profile::whoami(&store)?;
@@ -34,8 +30,7 @@ pub fn run_whoami(json: bool) -> Result<(), Error> {
     }
 }
 
-/// Run a profile subcommand.
-pub fn run(profile_cmd: Profile, json: bool) -> Result<(), Error> {
+pub fn run(profile_cmd: &Profile, json: bool) -> Result<(), Error> {
     match profile_cmd.command {
         ProfileCommand::Show => {
             let store = SessionStore::open()?;

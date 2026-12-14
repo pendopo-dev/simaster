@@ -8,7 +8,8 @@ pub mod completions;
 pub mod doctor;
 pub mod profile;
 
-/// Unofficial terminal-first CLI for SIMASTER UGM.
+pub const READ_EXIT_CODES: &str = "Exit codes: 1 local IO or not implemented, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.";
+
 #[derive(Debug, Parser)]
 #[command(
     name = "simaster",
@@ -25,20 +26,16 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub verbose: bool,
 
-    /// Command to run.
     #[command(subcommand)]
     pub command: Command,
 }
 
-/// Top-level commands.
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Authenticate with SIMASTER.
     Auth(auth::Auth),
     /// Show the authenticated user's basic identity via UGM ID.
-    #[command(after_help = "Example: simaster whoami --json\n\
-        Related: simaster auth login, simaster auth status, simaster profile show\n\
-        Exit codes: 1 local IO, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.")]
+    #[command(after_help = READ_EXIT_CODES)]
     Whoami,
     /// Inspect your SIMASTER profile.
     Profile(profile::Profile),
@@ -54,16 +51,15 @@ pub enum Command {
     Completions(completions::Completions),
 }
 
-/// Dispatch a parsed command.
 pub fn run(cli: Cli) -> Result<(), Error> {
     match cli.command {
         Command::Auth(auth) => auth::run(auth, cli.json),
         Command::Whoami => profile::run_whoami(cli.json),
-        Command::Profile(profile) => profile::run(profile, cli.json),
-        Command::Schedule(schedule) => academic::run_schedule(schedule, cli.json),
-        Command::Grades(grades) => academic::run_grades(grades, cli.json),
-        Command::Attendance(attendance) => academic::run_attendance(attendance, cli.json),
+        Command::Profile(profile) => profile::run(&profile, cli.json),
+        Command::Schedule(schedule) => academic::run_schedule(&schedule, cli.json),
+        Command::Grades(grades) => academic::run_grades(&grades, cli.json),
+        Command::Attendance(attendance) => academic::run_attendance(&attendance, cli.json),
         Command::Doctor(doctor) => doctor::run(doctor, cli.json),
-        Command::Completions(completions) => completions::run(completions),
+        Command::Completions(completions) => completions::run(&completions),
     }
 }

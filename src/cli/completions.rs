@@ -14,7 +14,7 @@ pub struct Completions {
 }
 
 /// Write completions for the requested shell to stdout.
-pub fn run(completions: Completions) -> Result<(), Error> {
+pub fn run(completions: &Completions) -> Result<(), Error> {
     let mut command = crate::cli::Cli::command();
     clap_complete::generate(completions.shell, &mut command, "simaster", &mut stdout());
     Ok(())

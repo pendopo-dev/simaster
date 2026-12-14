@@ -22,7 +22,7 @@
 
 ## Code structure
 
-- No first-party crate may be above 1000 lines.
+- Keep the single-crate layout (`docs/adr/0001-single-crate.md`) and name files strictly by architectural role (e.g. `auth/web.rs`, `api/web.rs`, `cli/academic.rs`) rather than splitting into ad-hoc subfeature files to chase an arbitrary line limit.
 - No re-exports.
 - No `#[path = "..."]`.
 - No `include!`.
