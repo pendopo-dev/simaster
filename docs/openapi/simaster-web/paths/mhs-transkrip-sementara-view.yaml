@@ -1,0 +1,24 @@
+get:
+  operationId: mhsTranskripSementaraView
+  tags: [akademik]
+  summary: Provisional transcript page.
+  description: |
+    All courses taken so far; backs `transcript show`. The table has columns
+    No, Kode, Mata Kuliah (`<b>name</b><br>Kelas: X`), SKS, Kelompok, Jenis,
+    Ke, and Nilai (letter such as `A/B`, empty until graded), then a
+    `colspan="3"` "Jumlah" total row. An IPS line (printed empty, `= / =`) and
+    an IPK line (`Indeks Prestasi Kumulatif (IPK) = <points>/<credits> =
+    <index>`) follow. `/akademik/mhs_transkrip/view` is the transcript request
+    form (Pengajuan Transkrip), not a data page.
+  x-provenance: 'Manual capture from a maintainer session 2026-12-14, issue #74; redacted fixture tests/fixtures/mock-web-transcript.html'
+  x-status: unverified
+  x-live-tested: true
+  responses:
+    '200':
+      description: Page (HTML).
+      content:
+        text/html:
+          schema:
+            $ref: '../components/schemas/HtmlBody.yaml'
+    default:
+      $ref: '../components/responses/UnexpectedError.yaml'

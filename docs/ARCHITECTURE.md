@@ -15,8 +15,8 @@ src/
 ├── profile/
 │   └── mod.rs   UGM ID `/api/me` identity and `/user/me` profile queries
 ├── api/
-│   ├── mod.rs   Adapter selection and domain models (`schedule`, `grades`, `attendance`)
-│   ├── web.rs   SIMASTER web HTML table parsers (`unverified`, `live-tested: yes`, manual capture in #72)
+│   ├── mod.rs   Adapter selection and domain models (`schedule`, `grades`, `attendance`, `transcript`, `exams`)
+│   ├── web.rs   SIMASTER web HTML semester selection and table parsers (`unverified`, `live-tested: yes`, manual captures in #72 and #74)
 │   └── vnext.rs SIMASTER vNext `schedule today` adapter (`experimental`, `unverified`, `live-tested: no`)
 └── cli/         Argument parsing, browser and loopback, JSON and terminal output
 ```
@@ -34,6 +34,10 @@ mapping in `cli/`. A Rust SDK consumer can call the same feature operations
 directly. An MCP entry point can map those operations to tool results and
 report when interactive login is needed. See [ADR 0001](adr/0001-single-crate.md)
 for package split criteria.
+
+Semester selection reads the `#sesiId` option tokens from the `view` page it
+just fetched and uses the matching token for one `content` request; tokens
+are per-session and are never stored or logged.
 
 ## Verification
 

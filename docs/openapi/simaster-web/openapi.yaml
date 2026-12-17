@@ -110,6 +110,14 @@ paths:
     $ref: './paths/mhs-kehadiran-view.yaml'
   /akademik/mhs_kehadiran/content/{token}:
     $ref: './paths/mhs-kehadiran-content.yaml'
+  /akademik/mhs_kehadiran/detail/{token}:
+    $ref: './paths/mhs-kehadiran-detail.yaml'
+  /akademik/mhs_jadwal_ujian/view:
+    $ref: './paths/mhs-jadwal-ujian-view.yaml'
+  /akademik/mhs_jadwal_ujian/content/{token}:
+    $ref: './paths/mhs-jadwal-ujian-content.yaml'
+  /akademik/mhs_transkrip_sementara/view:
+    $ref: './paths/mhs-transkrip-sementara-view.yaml'
 components:
   securitySchemes:
     sessionCookie:

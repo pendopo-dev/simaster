@@ -6,8 +6,8 @@ over a web UI.
 
 **Status: pre-alpha.** There is no released binary yet. Offline diagnostics,
 shell completions, web login, browser authentication, UGM ID identity/profile,
-and read-only academic data commands (`schedule`, `grades`, `attendance`) are
-available.
+and read-only academic data commands (`schedule`, `grades`, `attendance`,
+`transcript`, `exams`) are available.
 
 [![CI](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml/badge.svg)](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
@@ -15,8 +15,8 @@ available.
 
 ## Why
 
-- **Terminal-first.** Read your profile, schedule, grades, and attendance
-  without leaving the shell.
+- **Terminal-first.** Read your profile, schedule, grades, attendance,
+  transcript, and exams without leaving the shell.
 - **Scriptable.** Human-readable output on a TTY, stable JSON when you ask for
   it, and documented exit codes.
 - **Agent-friendly.** A predictable command grammar, a versioned JSON envelope,
@@ -65,7 +65,14 @@ client and an OS keyring. See [Authentication](docs/AUTH.md) for setup.
 | `simaster schedule today` | available | Today's class schedule (web adapter; experimental vNext fallback). |
 | `simaster schedule week` | available | Weekly class schedule (web adapter; `NOT_IMPLEMENTED` on vNext). |
 | `simaster grades list` | available | Recorded course grades (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster grades summary` | available | IPS and IPK (web adapter; `NOT_IMPLEMENTED` on vNext). |
 | `simaster attendance summary` | available | Per-course attendance summary (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster attendance show <course-code>` | available | Per-meeting attendance for one course (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster transcript show` | available | Provisional transcript (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster exams list` | available | Midterm and final exam schedule (web adapter; `NOT_IMPLEMENTED` on vNext). |
+
+`schedule week`, `grades`, `attendance`, and `exams list` read the current
+semester by default; pass `--semester "Gasal 2024/2025"` for another one.
 
 ## Authentication
 

@@ -24,6 +24,8 @@ pub enum Error {
     PermissionDenied,
     #[error("NOT_IMPLEMENTED: {0}")]
     NotImplemented(&'static str),
+    #[error("NOT_FOUND: {0}")]
+    NotFound(String),
     #[error("NETWORK: request failed")]
     Network,
     #[error("RATE_LIMITED: the upstream service asked the client to slow down")]

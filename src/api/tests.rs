@@ -7,10 +7,12 @@ use tiny_http::{Header, Method, Response, Server, StatusCode};
 use crate::{
     Error,
     api::{
-        AttendanceEntry, GradeEntry, ScheduleEntry, attendance_summary, grades_list, schedule_week,
-        vnext,
+        AttendanceEntry, CheckInMethod, ExamEntry, ExamKind, GradeEntry, Meeting, MeetingStatus,
+        ScheduleEntry, TranscriptCourse, attendance_show, attendance_summary, exams_list,
+        grades_list, grades_summary, schedule_week, transcript_show, vnext,
         web::{
-            self, fetch_attendance, fetch_grades, fetch_schedule_today_for_day, fetch_schedule_week,
+            self, fetch_attendance, fetch_attendance_detail, fetch_exams, fetch_grade_summary,
+            fetch_grades, fetch_schedule_today_for_day, fetch_schedule_week, fetch_transcript,
         },
         weekday_in_wib,
     },
@@ -77,6 +79,49 @@ fn serve_web_once(
     (origin, handle)
 }
 
+const MOCK_COOKIE: &str = "simaster-ugm_sess=mock-cookie";
+const SCHEDULE_HTML: &str = include_str!("../../tests/fixtures/mock-web-schedule.html");
+const GRADES_HTML: &str = include_str!("../../tests/fixtures/mock-web-grades.html");
+const GRADES_CONTENT_HTML: &str = include_str!("../../tests/fixtures/mock-web-grades-content.html");
+const ATTENDANCE_HTML: &str = include_str!("../../tests/fixtures/mock-web-attendance.html");
+const ATTENDANCE_DETAIL_HTML: &str =
+    include_str!("../../tests/fixtures/mock-web-attendance-detail.html");
+const EXAMS_HTML: &str = include_str!("../../tests/fixtures/mock-web-exams.html");
+const TRANSCRIPT_HTML: &str = include_str!("../../tests/fixtures/mock-web-transcript.html");
+
+/// Serve `pages` in order, one GET each, asserting the path and session cookie.
+fn serve_web_pages(pages: Vec<(&'static str, String)>) -> (Web, thread::JoinHandle<()>) {
+    let server = Server::http(("127.0.0.1", 0)).expect("mock server should bind");
+    let origin = format!("http://{}", server.server_addr());
+    let handle = thread::spawn(move || {
+        for (expected_path, body) in pages {
+            let request = server.recv().expect("mock server should receive request");
+            assert_eq!(*request.method(), Method::Get);
+            assert_eq!(request.url(), expected_path);
+            let cookie = request
+                .headers()
+                .iter()
+                .find(|h| h.field.equiv("Cookie"))
+                .map(|h| h.value.as_str().to_owned());
+            assert_eq!(cookie.as_deref(), Some(MOCK_COOKIE));
+            request
+                .respond(
+                    Response::from_string(body)
+                        .with_header(Header::from_bytes("Content-Type", "text/html").unwrap()),
+                )
+                .unwrap();
+        }
+    });
+    (mock_web(&origin, Some("mock-cookie")), handle)
+}
+
+/// Give one `#sesiId` option a distinct token so the test can see which one was used.
+fn with_semester_token(view: &str, label: &str, token: &str) -> String {
+    let redacted = format!("value=\"REDACTED=\">{label}<");
+    assert!(view.contains(&redacted), "fixture lacks option {label}");
+    view.replace(&redacted, &format!("value=\"{token}\">{label}<"))
+}
+
 fn serve_vnext_once(
     expected_token: &'static str,
     status: u16,
@@ -139,7 +184,7 @@ fn web_schedule_week_and_today_parse_fixture() {
         fixture,
     );
     let mut client = mock_web(&origin, Some("mock-cookie"));
-    let week = fetch_schedule_week(&mut client).unwrap();
+    let week = fetch_schedule_week(&mut client, None).unwrap();
     handle.join().unwrap();
     // 3 single-session courses + 2 two-session courses; the thesis row has no session.
     assert_eq!(week.len(), 7);
@@ -189,7 +234,7 @@ fn web_grades_and_attendance_parse_fixtures() {
         grades_html,
     );
     let mut client = mock_web(&origin, Some("mock-cookie"));
-    let grades = fetch_grades(&mut client).unwrap();
+    let grades = fetch_grades(&mut client, None).unwrap();
     handle.join().unwrap();
     // 5 course rows; the "Jumlah SKS" total row is skipped.
     assert_eq!(grades.len(), 5);
@@ -217,7 +262,7 @@ fn web_grades_and_attendance_parse_fixtures() {
         attendance_html,
     );
     let mut client = mock_web(&origin, Some("mock-cookie"));
-    let attendance = fetch_attendance(&mut client).unwrap();
+    let attendance = fetch_attendance(&mut client, None).unwrap();
     handle.join().unwrap();
     // The thesis row has no recorded meetings and is skipped.
     assert_eq!(attendance.len(), 3);
@@ -258,9 +303,12 @@ fn web_parsers_skip_empty_state_and_reject_shape_changes() {
     let err = web::parse_schedule_html(&schedule).unwrap_err();
     assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
 
-    let grades = include_str!("../../tests/fixtures/mock-web-grades.html")
-        .replace(" selected=\"selected\"", "");
-    let err = web::parse_grades_html(&grades).unwrap_err();
+    let (mut client, handle) = serve_web_pages(vec![(
+        "/akademik/mhs_khs/view",
+        GRADES_HTML.replace(" selected=\"selected\"", ""),
+    )]);
+    let err = fetch_grades(&mut client, None).unwrap_err();
+    handle.join().unwrap();
     assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
 }
 
@@ -274,7 +322,7 @@ fn web_adapter_maps_shape_change_and_error_statuses() {
         "<html><body><div>No table here</div></body></html>",
     );
     let mut client = mock_web(&origin, Some("mock-cookie"));
-    let err = fetch_schedule_week(&mut client).unwrap_err();
+    let err = fetch_schedule_week(&mut client, None).unwrap_err();
     handle.join().unwrap();
     assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
 
@@ -301,7 +349,7 @@ fn web_adapter_maps_shape_change_and_error_statuses() {
             .unwrap();
     });
     let mut client = mock_web(&origin, Some("expired-cookie"));
-    let err = fetch_grades(&mut client).unwrap_err();
+    let err = fetch_grades(&mut client, None).unwrap_err();
     handle.join().unwrap();
     assert!(matches!(err, Error::Expired), "got {err:?}");
 
@@ -313,7 +361,7 @@ fn web_adapter_maps_shape_change_and_error_statuses() {
         "Forbidden",
     );
     let mut client = mock_web(&origin, Some("mock-cookie"));
-    let err = fetch_attendance(&mut client).unwrap_err();
+    let err = fetch_attendance(&mut client, None).unwrap_err();
     handle.join().unwrap();
     assert!(matches!(err, Error::PermissionDenied), "got {err:?}");
 
@@ -325,7 +373,7 @@ fn web_adapter_maps_shape_change_and_error_statuses() {
         "Too Many Requests",
     );
     let mut client = mock_web(&origin, Some("mock-cookie"));
-    let err = fetch_attendance(&mut client).unwrap_err();
+    let err = fetch_attendance(&mut client, None).unwrap_err();
     handle.join().unwrap();
     assert!(matches!(err, Error::RateLimited), "got {err:?}");
 }
@@ -376,15 +424,295 @@ fn unsupported_vnext_operations_return_not_implemented() {
     let store = mock_ugm_id_store(Some("mock-official-token"));
 
     assert!(matches!(
-        schedule_week(&mut web, &store),
+        schedule_week(&mut web, &store, None),
         Err(Error::NotImplemented(_))
     ));
     assert!(matches!(
-        grades_list(&mut web, &store),
+        grades_list(&mut web, &store, None),
         Err(Error::NotImplemented(_))
     ));
     assert!(matches!(
-        attendance_summary(&mut web, &store),
+        attendance_summary(&mut web, &store, None),
         Err(Error::NotImplemented(_))
     ));
+    assert!(matches!(
+        grades_summary(&mut web, &store, None),
+        Err(Error::NotImplemented(_))
+    ));
+    assert!(matches!(
+        attendance_show(&mut web, &store, "MII212201", None),
+        Err(Error::NotImplemented(_))
+    ));
+    assert!(matches!(
+        transcript_show(&mut web, &store),
+        Err(Error::NotImplemented(_))
+    ));
+    assert!(matches!(
+        exams_list(&mut web, &store, None),
+        Err(Error::NotImplemented(_))
+    ));
+}
+
+#[test]
+fn semester_flag_reads_the_matching_content_fragment() {
+    let genap = "Semester Genap 2024/2025";
+    let (mut client, handle) = serve_web_pages(vec![
+        (
+            "/akademik/mhs_khs/view",
+            with_semester_token(GRADES_HTML, genap, "GENAP-TOKEN"),
+        ),
+        (
+            "/akademik/mhs_khs/content/GENAP-TOKEN",
+            GRADES_CONTENT_HTML.to_owned(),
+        ),
+    ]);
+    let grades = fetch_grades(&mut client, Some("genap  2024/2025")).unwrap();
+    handle.join().unwrap();
+    assert_eq!(grades.len(), 4);
+    assert_eq!(
+        grades[3],
+        GradeEntry {
+            semester: genap.to_owned(),
+            course_code: "MII212503".to_owned(),
+            course_name: "Metode Rekayasa Perangkat Lunak".to_owned(),
+            credits: 2,
+            grade: Some("A/B".to_owned()),
+            grade_point: Some(3.5),
+        }
+    );
+
+    let routes = [
+        (
+            "/akademik/mhs_jadwal_kuliah/view",
+            SCHEDULE_HTML,
+            "/akademik/mhs_jadwal_kuliah/content_mingguan/GENAP-TOKEN",
+        ),
+        (
+            "/akademik/mhs_kehadiran/view",
+            ATTENDANCE_HTML,
+            "/akademik/mhs_kehadiran/content/GENAP-TOKEN",
+        ),
+        (
+            "/akademik/mhs_jadwal_ujian/view",
+            EXAMS_HTML,
+            "/akademik/mhs_jadwal_ujian/content/GENAP-TOKEN",
+        ),
+    ];
+    for (view_path, view, content_path) in routes {
+        let (mut client, handle) = serve_web_pages(vec![
+            (view_path, with_semester_token(view, genap, "GENAP-TOKEN")),
+            (content_path, view.to_owned()),
+        ]);
+        let semester = Some("Semester Genap 2024/2025");
+        let rows = match view_path {
+            "/akademik/mhs_jadwal_kuliah/view" => {
+                fetch_schedule_week(&mut client, semester).unwrap().len()
+            }
+            "/akademik/mhs_kehadiran/view" => {
+                fetch_attendance(&mut client, semester).unwrap().len()
+            }
+            _ => fetch_exams(&mut client, semester).unwrap().len(),
+        };
+        handle.join().unwrap();
+        assert!(rows > 0, "{content_path} yielded no rows");
+    }
+
+    let (mut client, handle) =
+        serve_web_pages(vec![("/akademik/mhs_khs/view", GRADES_HTML.to_owned())]);
+    let err = fetch_grades(&mut client, Some("Gasal 2030/2031")).unwrap_err();
+    handle.join().unwrap();
+    let Error::NotFound(message) = err else {
+        panic!("expected NOT_FOUND, got {err:?}");
+    };
+    assert!(message.contains("Gasal 2030/2031"), "{message}");
+    assert!(message.contains("Semester Gasal 2024/2025"), "{message}");
+}
+
+#[test]
+fn grade_summary_reads_ips_and_ipk_lines() {
+    let (mut client, handle) =
+        serve_web_pages(vec![("/akademik/mhs_khs/view", GRADES_HTML.to_owned())]);
+    let summary = fetch_grade_summary(&mut client, None).unwrap();
+    handle.join().unwrap();
+    assert_eq!(summary.semester, "Semester Gasal 2024/2025");
+    assert_eq!(summary.semester_grade_points, Some(38.75));
+    assert_eq!(summary.semester_credits, Some(11));
+    assert_eq!(summary.ips, Some(3.52));
+    assert_eq!(summary.cumulative_grade_points, Some(300.0));
+    assert_eq!(summary.cumulative_credits, Some(80));
+    assert_eq!(summary.ipk, Some(3.75));
+
+    // The transcript page prints an empty IPS line (`= / =`).
+    let summary = web::parse_grade_summary_html(TRANSCRIPT_HTML, "current".to_owned()).unwrap();
+    assert_eq!(summary.ips, None);
+    assert_eq!(summary.semester_credits, None);
+    assert_eq!(summary.ipk, Some(3.75));
+
+    let changed = GRADES_HTML.replace("= 300/80 = 3.75", "= 300/80 3.75");
+    let err = web::parse_grade_summary_html(&changed, "current".to_owned()).unwrap_err();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+    let missing = GRADES_HTML.replace("Indeks Prestasi Kumulatif", "Indeks Kumulatif");
+    let err = web::parse_grade_summary_html(&missing, "current".to_owned()).unwrap_err();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+}
+
+#[test]
+fn transcript_parses_courses_and_ipk() {
+    let (mut client, handle) = serve_web_pages(vec![(
+        "/akademik/mhs_transkrip_sementara/view",
+        TRANSCRIPT_HTML.to_owned(),
+    )]);
+    let transcript = fetch_transcript(&mut client).unwrap();
+    handle.join().unwrap();
+    // 6 course rows; the "Jumlah" total row is skipped.
+    assert_eq!(transcript.courses.len(), 6);
+    assert_eq!(
+        transcript.courses[0],
+        TranscriptCourse {
+            course_code: "MFF1011".to_owned(),
+            course_name: "Fisika Dasar 1".to_owned(),
+            credits: 3,
+            grade: Some("A".to_owned()),
+        }
+    );
+    assert_eq!(transcript.courses[3].grade.as_deref(), Some("A/B"));
+    assert_eq!(transcript.courses[5].course_code, "PACS262702");
+    assert_eq!(transcript.courses[5].grade, None);
+    assert_eq!(transcript.credits, Some(80));
+    assert_eq!(transcript.grade_points, Some(300.0));
+    assert_eq!(transcript.ipk, Some(3.75));
+}
+
+#[test]
+fn attendance_show_follows_the_course_detail_link() {
+    let (mut client, handle) = serve_web_pages(vec![
+        ("/akademik/mhs_kehadiran/view", ATTENDANCE_HTML.to_owned()),
+        (
+            "/akademik/mhs_kehadiran/detail/REDACTED=",
+            ATTENDANCE_DETAIL_HTML.to_owned(),
+        ),
+    ]);
+    let detail = fetch_attendance_detail(&mut client, "mii212201", None).unwrap();
+    handle.join().unwrap();
+    assert_eq!(detail.summary.course_code, "MII212201");
+    assert_eq!((detail.summary.attended, detail.summary.total), (12, 14));
+    assert_eq!(detail.class, "KOMB");
+    assert_eq!(detail.meetings.len(), 14);
+    assert_eq!(
+        detail.meetings[0],
+        Meeting {
+            meeting: 1,
+            date: "2024-08-15".to_owned(),
+            time: "14:30-17:00".to_owned(),
+            room: "S1.204".to_owned(),
+            status: MeetingStatus::Present,
+            method: Some(CheckInMethod::Qr),
+            check_in: Some("14:32".to_owned()),
+            note: None,
+        }
+    );
+    assert_eq!(detail.meetings[1].status, MeetingStatus::NotRecorded);
+    assert_eq!(detail.meetings[1].method, None);
+    assert_eq!(detail.meetings[2].method, Some(CheckInMethod::Lecturer));
+    assert_eq!(detail.meetings[2].check_in, None);
+    assert_eq!(detail.meetings[4].method, Some(CheckInMethod::Admin));
+    assert_eq!(detail.meetings[5].status, MeetingStatus::Removed);
+    assert_eq!(detail.meetings[5].method, None);
+    assert_eq!(detail.meetings[12].status, MeetingStatus::Excused);
+    assert_eq!(detail.meetings[12].note.as_deref(), Some("Izin kegiatan"));
+    // Present and excused meetings add up to the summary's attended count.
+    let attended = detail
+        .meetings
+        .iter()
+        .filter(|meeting| {
+            matches!(
+                meeting.status,
+                MeetingStatus::Present | MeetingStatus::Excused
+            )
+        })
+        .count();
+    assert_eq!(attended, 12);
+
+    for code in ["XYZ999", "PACS262611"] {
+        let (mut client, handle) = serve_web_pages(vec![(
+            "/akademik/mhs_kehadiran/view",
+            ATTENDANCE_HTML.to_owned(),
+        )]);
+        let err = fetch_attendance_detail(&mut client, code, None).unwrap_err();
+        handle.join().unwrap();
+        assert!(matches!(err, Error::NotFound(_)), "{code}: got {err:?}");
+    }
+
+    // A recorded course whose detail link moved is an upstream change, not a missing course.
+    let (mut client, handle) = serve_web_pages(vec![(
+        "/akademik/mhs_kehadiran/view",
+        ATTENDANCE_HTML.replace("/mhs_kehadiran/detail/", "/mhs_kehadiran/rincian/"),
+    )]);
+    let err = fetch_attendance_detail(&mut client, "MII212201", None).unwrap_err();
+    handle.join().unwrap();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+
+    // With --semester, the detail link comes from the semester's content fragment.
+    let (mut client, handle) = serve_web_pages(vec![
+        (
+            "/akademik/mhs_kehadiran/view",
+            with_semester_token(ATTENDANCE_HTML, "Semester Genap 2024/2025", "GENAP-TOKEN"),
+        ),
+        (
+            "/akademik/mhs_kehadiran/content/GENAP-TOKEN",
+            ATTENDANCE_HTML.to_owned(),
+        ),
+        (
+            "/akademik/mhs_kehadiran/detail/REDACTED=",
+            ATTENDANCE_DETAIL_HTML.to_owned(),
+        ),
+    ]);
+    let detail =
+        fetch_attendance_detail(&mut client, "MII212201", Some("genap 2024/2025")).unwrap();
+    handle.join().unwrap();
+    assert_eq!(detail.meetings.len(), 14);
+
+    let changed = ATTENDANCE_DETAIL_HTML.replace(">Ditambah Admin<", ">Sakit<");
+    let err = web::parse_attendance_detail_html(&changed).unwrap_err();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+}
+
+#[test]
+fn exams_parse_both_sections_and_skip_undated_courses() {
+    let (mut client, handle) = serve_web_pages(vec![(
+        "/akademik/mhs_jadwal_ujian/view",
+        EXAMS_HTML.to_owned(),
+    )]);
+    let exams = fetch_exams(&mut client, None).unwrap();
+    handle.join().unwrap();
+    // 3 dated rows per section; the undated practicum row is skipped.
+    assert_eq!(exams.len(), 6);
+    assert_eq!(
+        exams[0],
+        ExamEntry {
+            course_code: "MII212201".to_owned(),
+            course_name: "Analisis Algoritma dan Kompleksitas".to_owned(),
+            class: "KOMB".to_owned(),
+            kind: ExamKind::Midterm,
+            date: "2024-10-02".to_owned(),
+            time: "07:30-09:30".to_owned(),
+            room: "S1.105".to_owned(),
+            seat: Some("10".to_owned()),
+        }
+    );
+    assert_eq!(exams[3].kind, ExamKind::Final);
+    assert_eq!(exams[3].date, "2024-12-04");
+    assert!(exams.iter().all(|exam| exam.course_code != "MII212603"));
+
+    let changed = EXAMS_HTML.replace("2 Oktober 2024", "2 October 2024");
+    let err = web::parse_exams_html(&changed).unwrap_err();
+    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
+    for (from, to) in [
+        ("Jadwal Ujian", "Ujian"),
+        ("Jadwal Ujian Akhir Semester", "Jadwal UAS"),
+    ] {
+        let changed = EXAMS_HTML.replace(from, to);
+        let err = web::parse_exams_html(&changed).unwrap_err();
+        assert!(matches!(err, Error::Upstream(_)), "{to}: got {err:?}");
+    }
 }
