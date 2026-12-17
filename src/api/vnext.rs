@@ -8,13 +8,7 @@
 //! service documented with empty params in the catalog. Staff surfaces and writes are
 //! excluded, and no mobile-client auth provider or embedded secret is used.
 
-use std::time::Duration;
-
-use reqwest::{
-    blocking::Client as HttpClient,
-    header::{ACCEPT, CONTENT_TYPE},
-    redirect::Policy,
-};
+use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, api::ScheduleEntry};
@@ -52,11 +46,7 @@ pub(super) fn fetch_schedule_today(
     origin: &str,
     access_token: &str,
 ) -> Result<Vec<ScheduleEntry>, Error> {
-    let http = HttpClient::builder()
-        .redirect(Policy::none())
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|_| Error::Network)?;
+    let http = crate::http_client()?;
     let url = format!("{}{STUDENT_MICRO_PATH}", origin.trim_end_matches('/'));
     let payload = serde_json::to_vec(&VnextRequest {
         micro: "student",

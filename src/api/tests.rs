@@ -16,7 +16,7 @@ use crate::{
         },
         weekday_in_wib,
     },
-    auth::{SessionStore, web::Web},
+    auth::{SessionStore, store::SecretStore, web::Web},
 };
 
 fn mock_web(origin: &str, cookie: Option<&str>) -> Web {
@@ -28,7 +28,8 @@ fn mock_web(origin: &str, cookie: Option<&str>) -> Web {
             .set_secret(&serde_json::to_vec(&payload).unwrap())
             .unwrap();
     }
-    Web::new(origin, origin, entry).expect("mock web client should initialize")
+    Web::new(origin, origin, SecretStore::with_keyring_only(entry))
+        .expect("mock web client should initialize")
 }
 
 fn mock_ugm_id_store(token: Option<&str>) -> SessionStore {
@@ -46,7 +47,7 @@ fn mock_ugm_id_store(token: Option<&str>) -> SessionStore {
             .set_secret(&serde_json::to_vec(&payload).unwrap())
             .unwrap();
     }
-    SessionStore(entry)
+    SessionStore(SecretStore::with_keyring_only(entry))
 }
 
 fn serve_web_once(

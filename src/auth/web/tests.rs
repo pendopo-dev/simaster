@@ -2,7 +2,8 @@ use std::{collections::HashMap, thread};
 
 use tiny_http::{Header, Method, Request, Response, Server};
 
-use super::Web;
+use super::{Web, WebStatus};
+use crate::auth::store::{SecretStore, StorageKind};
 
 fn respond(request: Request, status: u16, body: &str, headers: &[(&str, &str)]) {
     let mut response = Response::from_string(body).with_status_code(status);
@@ -28,8 +29,10 @@ fn form(request: &mut Request) -> HashMap<String, String> {
     url::form_urlencoded::parse(&body).into_owned().collect()
 }
 
-fn mock_entry() -> keyring::Entry {
-    keyring::Entry::new_with_credential(Box::<keyring::mock::MockCredential>::default())
+fn mock_entry() -> SecretStore {
+    SecretStore::with_keyring_only(keyring::Entry::new_with_credential(Box::<
+        keyring::mock::MockCredential,
+    >::default()))
 }
 
 #[test]
@@ -106,7 +109,13 @@ fn web_login_and_reuse_through_direct_or_human_captcha() {
         .unwrap();
         web.jar.clear();
         assert_eq!(web.reuse(Some("other-user")).unwrap(), None);
-        assert_eq!(web.reuse(None).unwrap().as_deref(), Some("mock-student"));
+        assert_eq!(
+            web.reuse(None).unwrap(),
+            Some(WebStatus {
+                username: "mock-student".to_owned(),
+                storage: StorageKind::Keyring,
+            })
+        );
         assert!(web.logout().unwrap());
         assert_eq!(web.status().unwrap(), None);
         portal.join().unwrap();
@@ -196,7 +205,13 @@ fn rejected_captcha_retries_with_fresh_token_and_escalates() {
     })
     .unwrap();
     web.jar.clear();
-    assert_eq!(web.reuse(None).unwrap().as_deref(), Some("mock-student"));
+    assert_eq!(
+        web.reuse(None).unwrap(),
+        Some(WebStatus {
+            username: "mock-student".to_owned(),
+            storage: StorageKind::Keyring,
+        })
+    );
     assert!(web.logout().unwrap());
     portal.join().unwrap();
 }

@@ -32,8 +32,16 @@ pub enum Error {
     RateLimited,
     #[error("UPSTREAM_CHANGED: {0}")]
     Upstream(&'static str),
-    #[error("IO: the OS keyring could not be accessed")]
+    #[error("IO: local session storage could not be accessed")]
     Storage,
+}
+
+pub(crate) fn http_client() -> Result<reqwest::blocking::Client, Error> {
+    reqwest::blocking::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|_| Error::Network)
 }
 
 pub(crate) fn from_http_status(status: u16, upstream_message: &'static str) -> Error {

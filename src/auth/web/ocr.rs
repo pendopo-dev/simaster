@@ -41,26 +41,26 @@ pub(crate) fn read_verified(path: &Path) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// Download once, verify, and cache. A checksum mismatch or a network
-/// failure leaves no file behind.
-fn fetch(path: &Path) -> Option<Vec<u8>> {
-    info!("downloading the CAPTCHA model once to {}", path.display());
+fn download_model() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let mut response = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(300))
-        .build()
-        .ok()?
+        .build()?
         .get(MODEL_URL)
-        .send()
-        .map_err(|error| warn!("CAPTCHA model download failed: {error}"))
-        .ok()?
-        .error_for_status()
-        .map_err(|error| warn!("CAPTCHA model download failed: {error}"))
-        .ok()?;
+        .send()?
+        .error_for_status()?;
     let mut bytes = Vec::new();
     response
         .by_ref()
         .take(MAX_MODEL_BYTES)
-        .read_to_end(&mut bytes)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// Download once, verify, and cache. A checksum mismatch or a network
+/// failure leaves no file behind.
+fn fetch(path: &Path) -> Option<Vec<u8>> {
+    info!("downloading the CAPTCHA model once to {}", path.display());
+    let bytes = download_model()
         .map_err(|error| warn!("CAPTCHA model download failed: {error}"))
         .ok()?;
     verify(&bytes).or_else(|| {

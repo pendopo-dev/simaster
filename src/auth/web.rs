@@ -13,7 +13,10 @@ use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use super::unix_time;
+use super::{
+    store::{SecretStore, StorageKind},
+    unix_time,
+};
 use crate::Error;
 
 const PORTAL: &str = "https://simaster.ugm.ac.id";
@@ -34,12 +37,18 @@ pub struct Challenge {
     pub rejected: bool,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct WebStatus {
+    pub username: String,
+    pub storage: StorageKind,
+}
+
 pub struct Web {
     http: Client,
     jar: Jar,
     portal: Url,
     cas: Url,
-    store: keyring::Entry,
+    store: SecretStore,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -63,11 +72,11 @@ struct DirectLogin {
 
 impl Web {
     pub fn open() -> Result<Self, Error> {
-        let store = keyring::Entry::new("simaster", "web").map_err(|_| Error::Storage)?;
+        let store = SecretStore::open("web")?;
         Self::new(PORTAL, CAS, store)
     }
 
-    pub(crate) fn new(portal: &str, cas: &str, store: keyring::Entry) -> Result<Self, Error> {
+    pub(crate) fn new(portal: &str, cas: &str, store: SecretStore) -> Result<Self, Error> {
         // SSO only negotiates TLS 1.2 with CBC suites, which rustls cannot do,
         // so the web client uses the platform TLS stack.
         let http = Client::builder()
@@ -85,19 +94,21 @@ impl Web {
         })
     }
 
-    fn stored(&self) -> Result<Option<Session>, Error> {
-        match self.store.get_secret() {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .map(Some)
+    fn stored(&self) -> Result<Option<(Session, StorageKind)>, Error> {
+        match self.store.get()? {
+            Some((bytes, storage)) => serde_json::from_slice(&bytes)
+                .map(|session| Some((session, storage)))
                 .map_err(|_| Error::Storage),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(_) => Err(Error::Storage),
+            None => Ok(None),
         }
     }
 
     /// Read local session metadata without contacting the portal.
-    pub fn status(&self) -> Result<Option<String>, Error> {
-        Ok(self.stored()?.map(|session| session.username))
+    pub fn status(&self) -> Result<Option<WebStatus>, Error> {
+        Ok(self.stored()?.map(|(session, storage)| WebStatus {
+            username: session.username,
+            storage,
+        }))
     }
 
     pub(crate) fn has_session(&self) -> Result<bool, Error> {
@@ -106,7 +117,7 @@ impl Web {
 
     /// Fetch an authenticated portal HTML page using the stored session cookie.
     pub(crate) fn get_html(&mut self, path: &str) -> Result<String, Error> {
-        let session = self.stored()?.ok_or(Error::Required)?;
+        let (session, _) = self.stored()?.ok_or(Error::Required)?;
         self.jar.store(
             &request_url(&self.portal),
             &format!("{COOKIE}={}; Path=/", session.cookie),
@@ -151,16 +162,12 @@ impl Web {
 
     pub fn logout(&mut self) -> Result<bool, Error> {
         self.jar.clear();
-        match self.store.delete_credential() {
-            Ok(()) => Ok(true),
-            Err(keyring::Error::NoEntry) => Ok(false),
-            Err(_) => Err(Error::Storage),
-        }
+        self.store.delete()
     }
 
     /// Check the saved session before collecting credentials.
-    pub fn reuse(&mut self, username: Option<&str>) -> Result<Option<String>, Error> {
-        let Some(session) = self.stored()? else {
+    pub fn reuse(&mut self, username: Option<&str>) -> Result<Option<WebStatus>, Error> {
+        let Some((session, storage)) = self.stored()? else {
             return Ok(None);
         };
         if username.is_some_and(|username| username != session.username) {
@@ -172,7 +179,10 @@ impl Web {
             unix_time().as_secs(),
         );
         if self.dashboard()? {
-            return Ok(Some(session.username));
+            return Ok(Some(WebStatus {
+                username: session.username,
+                storage,
+            }));
         }
         self.logout()?;
         Ok(None)
@@ -183,7 +193,7 @@ impl Web {
         username: &str,
         password: &str,
         answer: impl FnMut(Challenge) -> Result<String, Error>,
-    ) -> Result<(), Error> {
+    ) -> Result<StorageKind, Error> {
         self.jar.clear();
         let url = self
             .portal
@@ -215,7 +225,7 @@ impl Web {
                 .ok_or(Error::Upstream("missing SIMASTER session cookie"))?,
         };
         let bytes = serde_json::to_vec(&session).map_err(|_| Error::Storage)?;
-        self.store.set_secret(&bytes).map_err(|_| Error::Storage)
+        self.store.set(&bytes)
     }
 
     fn cas_login(

@@ -47,18 +47,15 @@ struct Meta {
 }
 
 /// Run offline diagnostics and print either human-readable text or JSON.
-pub fn run(_doctor: Doctor, json: bool) -> Result<(), Error> {
-    let config_dir = config::config_dir();
-    let config_dir_display = config_dir
-        .as_ref()
-        .map(|path| path.display().to_string())
-        .unwrap_or_else(|| "unavailable".to_string());
+pub fn run(json: bool) -> Result<(), Error> {
+    let config_dir = config::config_dir().map(|path| path.display().to_string());
+    let config_dir_display = config_dir.as_deref().unwrap_or("unavailable");
 
     let checks = vec![
         Check {
             name: "config_dir",
             status: if config_dir.is_some() { "ok" } else { "warn" },
-            detail: config_dir_display.clone(),
+            detail: config_dir_display.to_owned(),
         },
         Check {
             name: "auth",
@@ -79,7 +76,7 @@ pub fn run(_doctor: Doctor, json: bool) -> Result<(), Error> {
                 version: env!("CARGO_PKG_VERSION"),
                 os: std::env::consts::OS,
                 arch: std::env::consts::ARCH,
-                config_dir: config_dir.as_ref().map(|path| path.display().to_string()),
+                config_dir,
                 auth: AuthState {
                     provider: None,
                     status: "not_checked",
@@ -89,8 +86,7 @@ pub fn run(_doctor: Doctor, json: bool) -> Result<(), Error> {
             meta: Meta {
                 generated_at_unix: SystemTime::now()
                     .duration_since(UNIX_EPOCH)
-                    .map(|duration| duration.as_secs())
-                    .unwrap_or_default(),
+                    .map_or(0, |duration| duration.as_secs()),
             },
         };
 

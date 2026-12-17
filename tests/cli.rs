@@ -127,3 +127,38 @@ fn completions_bash_is_generated() {
         .success()
         .stdout(predicate::str::contains("simaster"));
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn auth_status_and_logout_fall_back_to_0600_file_without_keyring() {
+    let config_home = tempfile::tempdir().expect("tempdir should be created");
+    let sessions_dir = config_home.path().join("simaster").join("sessions");
+    std::fs::create_dir_all(&sessions_dir).unwrap();
+    let session_file = sessions_dir.join("web.json");
+    std::fs::write(
+        &session_file,
+        br#"{"username":"mock-student","cookie":"mock-cookie"}"#,
+    )
+    .unwrap();
+
+    let run_json = |args: &[&str]| -> serde_json::Value {
+        let output = simaster()
+            .args(args)
+            .env("XDG_CONFIG_HOME", config_home.path())
+            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus")
+            .output()
+            .expect("command should run");
+        assert!(output.status.success(), "{args:?} failed: {output:?}");
+        serde_json::from_slice(&output.stdout).expect("output must be valid JSON")
+    };
+
+    let status = run_json(&["auth", "status", "--json"]);
+    assert_eq!(status["data"]["status"], "signed_in");
+    assert_eq!(status["data"]["provider"], "web");
+    assert_eq!(status["data"]["username"], "mock-student");
+    assert_eq!(status["data"]["storage"], "file");
+
+    let logout = run_json(&["auth", "logout", "--json"]);
+    assert_eq!(logout["data"]["removed"], true);
+    assert!(!session_file.exists());
+}

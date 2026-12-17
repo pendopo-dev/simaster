@@ -1,6 +1,7 @@
 //! Browser authorization and local sessions.
 
 pub(crate) mod oidc;
+pub mod store;
 pub mod web;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -37,8 +38,8 @@ impl PendingLogin {
     ) -> Result<SessionStatus, Error> {
         let code = self.callback_code(request_target)?;
         let session = oidc::exchange(self, code)?;
-        store.save(&session)?;
-        Ok(session.status())
+        let storage = store.save(&session)?;
+        Ok(session.status(storage))
     }
 
     fn callback_code(&self, target: &str) -> Result<String, Error> {
@@ -70,53 +71,42 @@ pub fn begin_login(client_id: &str) -> Result<PendingLogin, Error> {
 }
 
 /// Local credentials for the current OS user.
-pub struct SessionStore(pub(crate) keyring::Entry);
+pub struct SessionStore(pub(crate) store::SecretStore);
 
 impl SessionStore {
     pub fn open() -> Result<Self, Error> {
-        keyring::Entry::new("simaster", "ugm-id")
-            .map(Self)
-            .map_err(|_| Error::Storage)
+        store::SecretStore::open("ugm-id").map(Self)
     }
 
     pub fn status(&self) -> Result<Option<SessionStatus>, Error> {
-        match self.0.get_secret() {
-            Ok(bytes) => serde_json::from_slice::<Session>(&bytes)
-                .map(|session| Some(session.status()))
+        match self.0.get()? {
+            Some((bytes, storage)) => serde_json::from_slice::<Session>(&bytes)
+                .map(|session| Some(session.status(storage)))
                 .map_err(|_| Error::Storage),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(_) => Err(Error::Storage),
+            None => Ok(None),
         }
     }
 
     /// Remove the local session. Returns whether an entry was present.
     pub fn logout(&self) -> Result<bool, Error> {
-        match self.0.delete_credential() {
-            Ok(()) => Ok(true),
-            Err(keyring::Error::NoEntry) => Ok(false),
-            Err(_) => Err(Error::Storage),
-        }
+        self.0.delete()
     }
 
     /// Read a non-expired access token for authenticated UGM ID API requests.
     pub fn access_token(&self) -> Result<String, Error> {
-        match self.0.get_secret() {
-            Ok(bytes) => {
-                let session: Session =
-                    serde_json::from_slice(&bytes).map_err(|_| Error::Storage)?;
-                if session.expires_at_unix <= unix_time().as_secs() {
-                    return Err(Error::Expired);
-                }
-                Ok(session.access_token)
-            }
-            Err(keyring::Error::NoEntry) => Err(Error::Required),
-            Err(_) => Err(Error::Storage),
+        let Some((bytes, _)) = self.0.get()? else {
+            return Err(Error::Required);
+        };
+        let session: Session = serde_json::from_slice(&bytes).map_err(|_| Error::Storage)?;
+        if session.expires_at_unix <= unix_time().as_secs() {
+            return Err(Error::Expired);
         }
+        Ok(session.access_token)
     }
 
-    fn save(&self, session: &Session) -> Result<(), Error> {
+    fn save(&self, session: &Session) -> Result<store::StorageKind, Error> {
         let bytes = serde_json::to_vec(session).map_err(|_| Error::Storage)?;
-        self.0.set_secret(&bytes).map_err(|_| Error::Storage)
+        self.0.set(&bytes)
     }
 }
 
@@ -136,16 +126,19 @@ pub struct SessionStatus {
     pub scopes: Vec<String>,
     pub expires_at_unix: u64,
     pub expired: bool,
+    #[serde(skip)]
+    pub storage: store::StorageKind,
 }
 
 impl Session {
-    fn status(&self) -> SessionStatus {
+    fn status(&self, storage: store::StorageKind) -> SessionStatus {
         SessionStatus {
             subject: self.subject.clone(),
             username: self.username.clone(),
             scopes: self.scopes.clone(),
             expires_at_unix: self.expires_at_unix,
             expired: self.expires_at_unix <= unix_time().as_secs(),
+            storage,
         }
     }
 }

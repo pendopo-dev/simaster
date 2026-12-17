@@ -2,9 +2,6 @@
 //!
 //! Provenance: official UGM ID OpenAPI (`documented by UGM`, `live-tested: no`).
 
-use std::time::Duration;
-
-use reqwest::blocking::Client as HttpClient;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
@@ -91,11 +88,7 @@ fn fetch_json<T: DeserializeOwned>(
     path: &str,
     access_token: &str,
 ) -> Result<T, Error> {
-    let http = HttpClient::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|_| Error::Network)?;
+    let http = crate::http_client()?;
     let url = format!("{}{path}", origin.trim_end_matches('/'));
     let response = http
         .get(&url)
