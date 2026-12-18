@@ -130,7 +130,7 @@ fn completions_bash_is_generated() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn auth_status_and_logout_fall_back_to_0600_file_without_keyring() {
+fn auth_status_and_logout_use_0600_session_file() {
     let config_home = tempfile::tempdir().expect("tempdir should be created");
     let sessions_dir = config_home.path().join("simaster").join("sessions");
     std::fs::create_dir_all(&sessions_dir).unwrap();
@@ -145,7 +145,6 @@ fn auth_status_and_logout_fall_back_to_0600_file_without_keyring() {
         let output = simaster()
             .args(args)
             .env("XDG_CONFIG_HOME", config_home.path())
-            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus")
             .output()
             .expect("command should run");
         assert!(output.status.success(), "{args:?} failed: {output:?}");

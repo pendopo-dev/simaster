@@ -13,10 +13,7 @@ use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use super::{
-    store::{SecretStore, StorageKind},
-    unix_time,
-};
+use super::{store::SecretStore, unix_time};
 use crate::Error;
 
 const PORTAL: &str = "https://simaster.ugm.ac.id";
@@ -35,12 +32,6 @@ pub struct Challenge {
     /// True when the previous answer in this login was rejected and this is
     /// a re-presented challenge.
     pub rejected: bool,
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub struct WebStatus {
-    pub username: String,
-    pub storage: StorageKind,
 }
 
 pub struct Web {
@@ -94,21 +85,18 @@ impl Web {
         })
     }
 
-    fn stored(&self) -> Result<Option<(Session, StorageKind)>, Error> {
+    fn stored(&self) -> Result<Option<Session>, Error> {
         match self.store.get()? {
-            Some((bytes, storage)) => serde_json::from_slice(&bytes)
-                .map(|session| Some((session, storage)))
+            Some(bytes) => serde_json::from_slice(&bytes)
+                .map(Some)
                 .map_err(|_| Error::Storage),
             None => Ok(None),
         }
     }
 
     /// Read local session metadata without contacting the portal.
-    pub fn status(&self) -> Result<Option<WebStatus>, Error> {
-        Ok(self.stored()?.map(|(session, storage)| WebStatus {
-            username: session.username,
-            storage,
-        }))
+    pub fn status(&self) -> Result<Option<String>, Error> {
+        Ok(self.stored()?.map(|session| session.username))
     }
 
     pub(crate) fn has_session(&self) -> Result<bool, Error> {
@@ -117,7 +105,7 @@ impl Web {
 
     /// Fetch an authenticated portal HTML page using the stored session cookie.
     pub(crate) fn get_html(&mut self, path: &str) -> Result<String, Error> {
-        let (session, _) = self.stored()?.ok_or(Error::Required)?;
+        let session = self.stored()?.ok_or(Error::Required)?;
         self.jar.store(
             &request_url(&self.portal),
             &format!("{COOKIE}={}; Path=/", session.cookie),
@@ -166,8 +154,8 @@ impl Web {
     }
 
     /// Check the saved session before collecting credentials.
-    pub fn reuse(&mut self, username: Option<&str>) -> Result<Option<WebStatus>, Error> {
-        let Some((session, storage)) = self.stored()? else {
+    pub fn reuse(&mut self, username: Option<&str>) -> Result<Option<String>, Error> {
+        let Some(session) = self.stored()? else {
             return Ok(None);
         };
         if username.is_some_and(|username| username != session.username) {
@@ -179,10 +167,7 @@ impl Web {
             unix_time().as_secs(),
         );
         if self.dashboard()? {
-            return Ok(Some(WebStatus {
-                username: session.username,
-                storage,
-            }));
+            return Ok(Some(session.username));
         }
         self.logout()?;
         Ok(None)
@@ -193,7 +178,7 @@ impl Web {
         username: &str,
         password: &str,
         answer: impl FnMut(Challenge) -> Result<String, Error>,
-    ) -> Result<StorageKind, Error> {
+    ) -> Result<(), Error> {
         self.jar.clear();
         let url = self
             .portal

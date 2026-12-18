@@ -1,7 +1,7 @@
 //! Browser authorization and local sessions.
 
 pub(crate) mod oidc;
-pub mod store;
+pub(crate) mod store;
 pub mod web;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -38,8 +38,8 @@ impl PendingLogin {
     ) -> Result<SessionStatus, Error> {
         let code = self.callback_code(request_target)?;
         let session = oidc::exchange(self, code)?;
-        let storage = store.save(&session)?;
-        Ok(session.status(storage))
+        store.save(&session)?;
+        Ok(session.status())
     }
 
     fn callback_code(&self, target: &str) -> Result<String, Error> {
@@ -80,8 +80,8 @@ impl SessionStore {
 
     pub fn status(&self) -> Result<Option<SessionStatus>, Error> {
         match self.0.get()? {
-            Some((bytes, storage)) => serde_json::from_slice::<Session>(&bytes)
-                .map(|session| Some(session.status(storage)))
+            Some(bytes) => serde_json::from_slice::<Session>(&bytes)
+                .map(|session| Some(session.status()))
                 .map_err(|_| Error::Storage),
             None => Ok(None),
         }
@@ -94,7 +94,7 @@ impl SessionStore {
 
     /// Read a non-expired access token for authenticated UGM ID API requests.
     pub fn access_token(&self) -> Result<String, Error> {
-        let Some((bytes, _)) = self.0.get()? else {
+        let Some(bytes) = self.0.get()? else {
             return Err(Error::Required);
         };
         let session: Session = serde_json::from_slice(&bytes).map_err(|_| Error::Storage)?;
@@ -104,7 +104,7 @@ impl SessionStore {
         Ok(session.access_token)
     }
 
-    fn save(&self, session: &Session) -> Result<store::StorageKind, Error> {
+    fn save(&self, session: &Session) -> Result<(), Error> {
         let bytes = serde_json::to_vec(session).map_err(|_| Error::Storage)?;
         self.0.set(&bytes)
     }
@@ -126,19 +126,16 @@ pub struct SessionStatus {
     pub scopes: Vec<String>,
     pub expires_at_unix: u64,
     pub expired: bool,
-    #[serde(skip)]
-    pub storage: store::StorageKind,
 }
 
 impl Session {
-    fn status(&self, storage: store::StorageKind) -> SessionStatus {
+    fn status(&self) -> SessionStatus {
         SessionStatus {
             subject: self.subject.clone(),
             username: self.username.clone(),
             scopes: self.scopes.clone(),
             expires_at_unix: self.expires_at_unix,
             expired: self.expires_at_unix <= unix_time().as_secs(),
-            storage,
         }
     }
 }

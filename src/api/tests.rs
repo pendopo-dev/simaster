@@ -20,21 +20,16 @@ use crate::{
 };
 
 fn mock_web(origin: &str, cookie: Option<&str>) -> Web {
-    let cred = Box::<keyring::mock::MockCredential>::default();
-    let entry = keyring::Entry::new_with_credential(cred);
+    let store = SecretStore::temp();
     if let Some(cookie) = cookie {
         let payload = json!({ "username": "mock-student", "cookie": cookie });
-        entry
-            .set_secret(&serde_json::to_vec(&payload).unwrap())
-            .unwrap();
+        store.set(&serde_json::to_vec(&payload).unwrap()).unwrap();
     }
-    Web::new(origin, origin, SecretStore::with_keyring_only(entry))
-        .expect("mock web client should initialize")
+    Web::new(origin, origin, store).expect("mock web client should initialize")
 }
 
 fn mock_ugm_id_store(token: Option<&str>) -> SessionStore {
-    let cred = Box::<keyring::mock::MockCredential>::default();
-    let entry = keyring::Entry::new_with_credential(cred);
+    let store = SecretStore::temp();
     if let Some(token) = token {
         let payload = json!({
             "access_token": token,
@@ -43,11 +38,9 @@ fn mock_ugm_id_store(token: Option<&str>) -> SessionStore {
             "scopes": ["openid", "user.read"],
             "expires_at_unix": u64::MAX
         });
-        entry
-            .set_secret(&serde_json::to_vec(&payload).unwrap())
-            .unwrap();
+        store.set(&serde_json::to_vec(&payload).unwrap()).unwrap();
     }
-    SessionStore(SecretStore::with_keyring_only(entry))
+    SessionStore(store)
 }
 
 fn serve_web_once(

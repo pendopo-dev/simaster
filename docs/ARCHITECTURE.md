@@ -43,6 +43,6 @@ are per-session and are never stored or logged.
 
 Browser login tests use local HTTP mock discovery, token, and JWKS endpoints.
 The callback crosses a loopback listener and the test stores the session in
-a mock keyring. PR CI makes no authenticated SIMASTER or UGM ID calls.
+a temporary `0600` file. PR CI makes no authenticated SIMASTER or UGM ID calls.
 See [Authentication](AUTH.md) for endpoint evidence and
 [the CLI contract](CLI-CONTRACT.md) for help, output, and exit codes.

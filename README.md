@@ -48,7 +48,7 @@ simaster --version
 ```
 
 `doctor` runs offline. Browser login requires a DTI-registered UGM ID public
-client and an OS keyring. See [Authentication](docs/AUTH.md) for setup.
+client. See [Authentication](docs/AUTH.md) for setup.
 
 ## Commands
 
@@ -59,7 +59,7 @@ client and an OS keyring. See [Authentication](docs/AUTH.md) for setup.
 | `simaster completions <shell>` | available | `bash`, `zsh`, `fish`, `powershell`, `elvish`. |
 | `simaster auth login` | available | Web login or browser PKCE with a registered UGM ID client. |
 | `simaster auth status` | available | Local session metadata and expiry. |
-| `simaster auth logout` | available | Remove the local keyring session. |
+| `simaster auth logout` | available | Remove the local session file. |
 | `simaster profile show` | available | Full profile through UGM ID (`/user/me`). |
 | `simaster whoami` | available | Basic identity through UGM ID (`/api/me`). |
 | `simaster schedule today` | available | Today's class schedule (web adapter; experimental vNext fallback). |
@@ -82,7 +82,7 @@ simaster auth status --json
 simaster auth logout
 ```
 
-Web login reuses a valid keyring session or prompts for credentials. Image
+Web login reuses a valid local session or prompts for credentials. Image
 CAPTCHAs are classified locally with the ddddocr model, which is downloaded
 once into the cache directory on first use; audio CAPTCHAs and classifier
 misses fall back to a terminal prompt. Browser PKCE is available

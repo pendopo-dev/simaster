@@ -12,7 +12,6 @@ use simaster_cli::Error as CoreError;
 use crate::{
     auth::{
         self, PendingLogin, SessionStatus, SessionStore,
-        store::StorageKind,
         web::{Challenge, Web, ocr},
     },
     error::Error,
@@ -43,7 +42,7 @@ enum AuthCommand {
     },
     /// Show safe metadata for the local session, including expiry.
     Status,
-    /// Remove the local credentials from the OS keyring and fallback file.
+    /// Remove the local session credentials.
     Logout,
 }
 
@@ -80,8 +79,8 @@ pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
             print_status(Some(session), "ugm-id", json)
         }
         AuthCommand::Status => {
-            if let Some(status) = Web::open()?.status()? {
-                return print_web(&status.username, status.storage, "local", json);
+            if let Some(username) = Web::open()?.status()? {
+                return print_web(&username, "local", json);
             }
             print_status(SessionStore::open()?.status()?, "local", json)
         }
@@ -101,8 +100,8 @@ pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
 
 fn web_login(username: Option<&str>, json: bool) -> Result<(), Error> {
     let mut web = Web::open()?;
-    if let Some(status) = web.reuse(username)? {
-        return print_web(&status.username, status.storage, "web", json);
+    if let Some(username) = web.reuse(username)? {
+        return print_web(&username, "web", json);
     }
 
     if !io::stdin().is_terminal() {
@@ -115,8 +114,8 @@ fn web_login(username: Option<&str>, json: bool) -> Result<(), Error> {
         None => prompt("UGM username: ")?,
     };
     let password = rpassword::prompt_password("UGM password: ")?;
-    let storage = web.login(&username, &password, assisted_answer)?;
-    print_web(&username, storage, "web", json)
+    web.login(&username, &password, assisted_answer)?;
+    print_web(&username, "web", json)
 }
 
 fn prompt(label: &str) -> io::Result<String> {
@@ -158,17 +157,12 @@ fn human_answer(challenge: &Challenge) -> Result<String, CoreError> {
     Ok(answer)
 }
 
-fn print_web(
-    username: &str,
-    storage: StorageKind,
-    source: &'static str,
-    json: bool,
-) -> Result<(), Error> {
+fn print_web(username: &str, source: &'static str, json: bool) -> Result<(), Error> {
     if json {
         print_data(
             serde_json::json!({
                 "status": "signed_in", "provider": "web", "username": username,
-                "scopes": [], "expires_at_unix": null, "storage": storage.as_str(),
+                "scopes": [], "expires_at_unix": null, "storage": "file",
             }),
             source,
         )
@@ -229,7 +223,7 @@ fn print_status(
                 "username": session.as_ref().and_then(|session| session.username.as_deref()),
                 "scopes": session.as_ref().map(|session| session.scopes.as_slice()).unwrap_or_default(),
                 "expires_at_unix": session.as_ref().map(|session| session.expires_at_unix),
-                "storage": session.as_ref().map_or("keyring", |session| session.storage.as_str()),
+                "storage": "file",
             }),
             source,
         );

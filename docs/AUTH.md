@@ -72,14 +72,13 @@ with a DTI-registered client is tracked in [#35](https://github.com/pendopo-dev/
 ## Local sessions
 
 The CLI stores the web cookie or browser access token with its session metadata
-in the OS keyring when available, and automatically falls back to a `0600` file
-in the platform config directory (`sessions/web.json` or `sessions/ugm-id.json`)
-when the OS keyring cannot be accessed (for example on headless Linux, WSL, or
-SSH sessions).
+in a user-private `0600` file under the platform config directory
+(`sessions/web.json` or `sessions/ugm-id.json`, inside a `0700` `sessions/`
+directory on Unix).
 `auth status` reads local records, preferring the web record when present, and
-reports `"storage": "keyring"` or `"storage": "file"` in JSON output.
-It reports browser token expiry when available. `auth logout` clears both the
-OS keyring and fallback files. It leaves the browser's UGM session active.
+reports `"storage": "file"` in JSON output.
+It reports browser token expiry when available. `auth logout` deletes both
+local session files. It leaves the browser's UGM session active.
 
 The authentication strategy is recorded in [ADR 0002](adr/0002-auth-strategy.md).
 
