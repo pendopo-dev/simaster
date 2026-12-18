@@ -8,7 +8,6 @@
 //! service documented with empty params in the catalog. Staff surfaces and writes are
 //! excluded, and no mobile-client auth provider or embedded secret is used.
 
-use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, api::ScheduleEntry};
@@ -46,7 +45,7 @@ pub(super) fn fetch_schedule_today(
     origin: &str,
     access_token: &str,
 ) -> Result<Vec<ScheduleEntry>, Error> {
-    let http = crate::http_client()?;
+    let http = crate::http_client();
     let url = format!("{}{STUDENT_MICRO_PATH}", origin.trim_end_matches('/'));
     let payload = serde_json::to_vec(&VnextRequest {
         micro: "student",
@@ -56,19 +55,21 @@ pub(super) fn fetch_schedule_today(
     })
     .map_err(|_| Error::Upstream("failed to encode vNext request"))?;
 
-    let response = http
+    let mut response = http
         .post(&url)
-        .bearer_auth(access_token)
+        .header("Authorization", &format!("Bearer {access_token}"))
         .header("UGMFWSERVICE", "1")
-        .header(CONTENT_TYPE, "application/json;charset=UTF-8")
-        .header(ACCEPT, "application/json")
-        .body(payload)
-        .send()
+        .header("Content-Type", "application/json;charset=UTF-8")
+        .header("Accept", "application/json")
+        .send(&payload)
         .map_err(|_| Error::Network)?;
 
     let rows: Vec<VnextScheduleRow> = match response.status().as_u16() {
         200 => {
-            let bytes = response.bytes().map_err(|_| Error::Network)?;
+            let bytes = response
+                .body_mut()
+                .read_to_vec()
+                .map_err(|_| Error::Network)?;
             let envelope: VnextEnvelope<Vec<VnextScheduleRow>> = serde_json::from_slice(&bytes)
                 .map_err(|_| Error::Upstream("unexpected JSON payload from SIMASTER vNext"))?;
             if envelope.status != 200 {

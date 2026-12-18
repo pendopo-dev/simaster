@@ -1,14 +1,10 @@
 //! SIMASTER web sessions.
 
-use cookie_net::{Jar, RequestUrl};
-use reqwest::{
-    StatusCode,
-    blocking::{Client, RequestBuilder, Response},
-    header::{CONTENT_TYPE, COOKIE as COOKIE_HEADER, HeaderValue, LOCATION, SET_COOKIE},
-};
+use std::collections::{BTreeMap, HashMap};
+
 use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
-use url::Url;
+use url::{Url, form_urlencoded};
 
 use super::{store::SecretStore, unix_time};
 use crate::Error;
@@ -32,11 +28,78 @@ pub struct Challenge {
 }
 
 pub struct Web {
-    http: Client,
-    jar: Jar,
+    http: ureq::Agent,
+    jar: CookieJar,
     portal: Url,
     cas: Url,
     store: SecretStore,
+}
+
+#[derive(Default)]
+struct CookieJar(HashMap<String, BTreeMap<String, String>>);
+
+impl CookieJar {
+    fn store(&mut self, host: &str, name: &str, value: &str) {
+        let host_cookies = self.0.entry(host.to_ascii_lowercase()).or_default();
+        if value.is_empty() {
+            host_cookies.remove(name);
+        } else {
+            host_cookies.insert(name.to_owned(), value.to_owned());
+        }
+    }
+
+    fn store_set_cookie(&mut self, host: &str, header: &str) {
+        let Some(pair) = header.split(';').next() else {
+            return;
+        };
+        let Some((name, value)) = pair.split_once('=') else {
+            return;
+        };
+        let name = name.trim();
+        let value = value.trim();
+        if !name.is_empty() {
+            self.store(host, name, value);
+        }
+    }
+
+    fn header(&self, host: &str) -> Option<String> {
+        let cookies = self.0.get(&host.to_ascii_lowercase())?;
+        if cookies.is_empty() {
+            return None;
+        }
+        Some(
+            cookies
+                .iter()
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect::<Vec<_>>()
+                .join("; "),
+        )
+    }
+
+    fn get(&self, host: &str, name: &str) -> Option<&str> {
+        self.0
+            .get(&host.to_ascii_lowercase())
+            .and_then(|cookies| cookies.get(name))
+            .map(String::as_str)
+    }
+
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+}
+
+struct Page {
+    url: Url,
+    status: u16,
+    location: Option<String>,
+    content_type: Option<String>,
+    body: Vec<u8>,
+}
+
+impl Page {
+    fn text(&self) -> Result<String, Error> {
+        String::from_utf8(self.body.clone()).map_err(|_| Error::Network)
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -65,10 +128,9 @@ impl Web {
     }
 
     pub(crate) fn new(portal: &str, cas: &str, store: SecretStore) -> Result<Self, Error> {
-        let http = crate::http_client()?;
         Ok(Self {
-            http,
-            jar: Jar::new(),
+            http: crate::http_client(),
+            jar: CookieJar::default(),
             portal: Url::parse(portal).map_err(|_| Error::Upstream("invalid portal origin"))?,
             cas: Url::parse(cas).map_err(|_| Error::Upstream("invalid CAS origin"))?,
             store,
@@ -96,21 +158,18 @@ impl Web {
     /// Fetch an authenticated portal HTML page using the stored session cookie.
     pub(crate) fn get_html(&mut self, path: &str) -> Result<String, Error> {
         let session = self.stored()?.ok_or(Error::Required)?;
-        self.jar.store(
-            &request_url(&self.portal),
-            &format!("{COOKIE}={}; Path=/", session.cookie),
-            unix_time().as_secs(),
-        );
+        let host = host_of(&self.portal)?;
+        self.jar.store(host, COOKIE, &session.cookie);
         let url = self
             .portal
             .join(path)
             .map_err(|_| Error::Upstream("invalid portal path"))?;
-        let response = self.send_request(self.http.get(url), false)?;
+        let response = self.send_get(url, false)?;
         let response = self.follow_for(response, false)?;
-        if response.url().origin() != self.portal.origin() {
+        if response.url.origin() != self.portal.origin() {
             return Err(Error::Expired);
         }
-        let final_path = response.url().path().to_ascii_lowercase();
+        let final_path = response.url.path().to_ascii_lowercase();
         if final_path.contains("login")
             || final_path.contains("signin")
             || final_path.contains("captcha")
@@ -119,9 +178,9 @@ impl Web {
         {
             return Err(Error::Expired);
         }
-        match response.status().as_u16() {
+        match response.status {
             200 => {
-                let html = response.text().map_err(|_| Error::Network)?;
+                let html = response.text()?;
                 let lower = html.to_ascii_lowercase();
                 if lower.contains("captchasound_verification")
                     || lower.contains("/cas/login")
@@ -151,11 +210,8 @@ impl Web {
         if username.is_some_and(|username| username != session.username) {
             return Ok(None);
         }
-        self.jar.store(
-            &request_url(&self.portal),
-            &format!("{COOKIE}={}; Path=/", session.cookie),
-            unix_time().as_secs(),
-        );
+        let host = host_of(&self.portal)?;
+        self.jar.store(host, COOKIE, &session.cookie);
         if self.dashboard()? {
             return Ok(Some(session.username));
         }
@@ -175,10 +231,9 @@ impl Web {
             .join("/services/simaster/service_login")
             .unwrap();
         let credentials = [("aId", ""), ("username", username), ("password", password)];
-        let direct = self.send(self.http.post(url).form(&credentials))?;
-        let accepted = if direct.status() == StatusCode::OK {
-            let body = direct.bytes().map_err(|_| Error::Network)?;
-            serde_json::from_slice::<DirectLogin>(&body).is_ok_and(|result| {
+        let direct = self.send_form(url, &credentials, true)?;
+        let accepted = if direct.status == 200 {
+            serde_json::from_slice::<DirectLogin>(&direct.body).is_ok_and(|result| {
                 matches!(
                     result.accepted,
                     LoginResult::Boolean(true) | LoginResult::Number(1)
@@ -210,30 +265,33 @@ impl Web {
         answer: impl FnMut(Challenge) -> Result<String, Error>,
     ) -> Result<(), Error> {
         let form = self.get(self.portal.join(SIGNIN).unwrap())?;
-        if form.url().origin() != self.cas.origin() || form.url().path() != "/cas/login" {
+        if form.url.origin() != self.cas.origin() || form.url.path() != "/cas/login" {
             return Err(Error::BrowserRequired);
         }
-        let url = form.url().clone();
-        let html = form.text().map_err(|_| Error::Network)?;
+        let html = form.text()?;
         let ticket = hidden(&html, "lt").ok_or(Error::BrowserRequired)?;
-        let response = self.send(self.http.post(url).form(&[
-            ("username", username),
-            ("password", password),
-            ("lt", ticket.as_str()),
-            ("_eventId", "submit"),
-            ("submit", "LOGIN"),
-        ]))?;
+        let response = self.send_form(
+            form.url,
+            &[
+                ("username", username),
+                ("password", password),
+                ("lt", ticket.as_str()),
+                ("_eventId", "submit"),
+                ("submit", "LOGIN"),
+            ],
+            true,
+        )?;
         let page = self.follow(response)?;
-        if page.url().origin() != self.portal.origin() {
+        if page.url.origin() != self.portal.origin() {
             // CAS re-renders its sign-in form when it rejects the credentials.
-            return Err(match page.url().path() {
+            return Err(match page.url.path() {
                 "/cas/login" => Error::Failed(
                     "UGM CAS returned the sign-in page; check the username and password",
                 ),
                 _ => Error::BrowserRequired,
             });
         }
-        match page.url().path() {
+        match page.url.path() {
             CAPTCHA => self.complete_challenge(page, answer),
             _ => Ok(()),
         }
@@ -241,42 +299,44 @@ impl Web {
 
     fn complete_challenge(
         &mut self,
-        mut page: Response,
+        mut page: Page,
         mut answer: impl FnMut(Challenge) -> Result<String, Error>,
     ) -> Result<(), Error> {
         for attempt in 1..=MAX_CAPTCHA_ATTEMPTS {
-            let html = page.text().map_err(|_| Error::Network)?;
+            let html = page.text()?;
             let token = hidden(&html, "simasterUGM_token").ok_or(Error::BrowserRequired)?;
             let mut asset = self.portal.join(CAPTCHA_ASSET).unwrap();
             asset.set_query(Some(&format!("_={}", unix_time().as_nanos())));
-            let response = self.send(self.http.get(asset))?;
-            if response.status() != StatusCode::OK {
+            let response = self.send_get(asset, true)?;
+            if response.status != 200 {
                 return Err(Error::BrowserRequired);
             }
-            let content_type = response
-                .headers()
-                .get(CONTENT_TYPE)
-                .and_then(|value| value.to_str().ok());
-            let extension = match content_type.and_then(|value| value.split(';').next()) {
+            let extension = match response
+                .content_type
+                .as_deref()
+                .and_then(|value| value.split(';').next())
+            {
                 Some("audio/mpeg") => ".mp3",
                 Some("audio/wav" | "audio/x-wav") => ".wav",
                 Some("image/png") => ".png",
                 Some("image/jpeg") => ".jpg",
                 _ => return Err(Error::BrowserRequired),
             };
-            let bytes = response.bytes().map_err(|_| Error::Network)?.to_vec();
             let answer = answer(Challenge {
-                bytes,
+                bytes: response.body,
                 extension,
                 rejected: attempt > 1,
             })?;
-            let response =
-                self.send(self.http.post(self.portal.join(CAPTCHA).unwrap()).form(&[
+            let response = self.send_form(
+                self.portal.join(CAPTCHA).unwrap(),
+                &[
                     ("simasterUGM_token", token.as_str()),
                     ("captcha", answer.trim()),
-                ]))?;
+                ],
+                true,
+            )?;
             let next = self.follow(response)?;
-            match next.url().path() {
+            match next.url.path() {
                 // A rejected answer re-presents the challenge with a fresh token.
                 CAPTCHA => page = next,
                 path if path.contains("login") || path.contains("signin") => {
@@ -292,60 +352,76 @@ impl Web {
 
     fn dashboard(&mut self) -> Result<bool, Error> {
         let response = self.get(self.portal.join(DASHBOARD).unwrap())?;
-        Ok(response.status() == StatusCode::OK
-            && response.url().path() == DASHBOARD
-            && response.url().origin() == self.portal.origin()
+        Ok(response.status == 200
+            && response.url.path() == DASHBOARD
+            && response.url.origin() == self.portal.origin()
             && self.cookie().is_some())
     }
 
-    fn cookie(&mut self) -> Option<String> {
-        let dashboard = self.portal.join(DASHBOARD).ok()?;
-        let value = self
-            .jar
-            .cookie_header(&request_url(&dashboard), unix_time().as_secs())?;
-        value.split(';').find_map(|cookie| {
-            let (name, value) = cookie.trim().split_once('=')?;
-            (name == COOKIE && !value.is_empty()).then(|| value.to_owned())
-        })
+    fn cookie(&self) -> Option<String> {
+        let host = self.portal.host_str()?;
+        self.jar
+            .get(host, COOKIE)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
     }
 
-    fn get(&mut self, url: Url) -> Result<Response, Error> {
-        let response = self.send(self.http.get(url))?;
+    fn get(&mut self, url: Url) -> Result<Page, Error> {
+        let response = self.send_get(url, true)?;
         self.follow(response)
     }
 
-    fn send(&mut self, request: RequestBuilder) -> Result<Response, Error> {
-        self.send_request(request, true)
+    fn send_get(&mut self, url: Url, for_login: bool) -> Result<Page, Error> {
+        let host = host_of(&url)?.to_owned();
+        let mut request = self.http.get(url.as_str());
+        if let Some(header) = self.jar.header(&host) {
+            request = request.header("Cookie", &header);
+        }
+        let response = request.call().map_err(|_| Error::Network)?;
+        self.finish_response(url, &host, response, for_login)
     }
 
-    fn send_request(
+    fn send_form(
         &mut self,
-        request: RequestBuilder,
+        url: Url,
+        fields: &[(&str, &str)],
         for_login: bool,
-    ) -> Result<Response, Error> {
-        let mut request = request.build().map_err(|_| Error::Network)?;
-        let url = request.url().clone();
-        let scope = request_url(&url);
-        let now = unix_time().as_secs();
-        if let Some(header) = self.jar.cookie_header(&scope, now) {
-            request.headers_mut().insert(
-                COOKIE_HEADER,
-                header
-                    .parse()
-                    .map_err(|_| Error::Upstream("invalid session cookie"))?,
-            );
+    ) -> Result<Page, Error> {
+        let host = host_of(&url)?.to_owned();
+        let encoded: String = form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(fields)
+            .finish();
+        let mut request = self
+            .http
+            .post(url.as_str())
+            .header("Content-Type", "application/x-www-form-urlencoded");
+        if let Some(header) = self.jar.header(&host) {
+            request = request.header("Cookie", &header);
         }
-        let response = self.http.execute(request).map_err(|_| Error::Network)?;
-        match response.status() {
-            StatusCode::TOO_MANY_REQUESTS => return Err(Error::RateLimited),
-            StatusCode::FORBIDDEN => {
+        let response = request
+            .send(encoded.as_bytes())
+            .map_err(|_| Error::Network)?;
+        self.finish_response(url, &host, response, for_login)
+    }
+
+    fn finish_response(
+        &mut self,
+        url: Url,
+        host: &str,
+        mut response: ureq::http::Response<ureq::Body>,
+        for_login: bool,
+    ) -> Result<Page, Error> {
+        let status = response.status().as_u16();
+        match status {
+            429 => return Err(Error::RateLimited),
+            403 => {
                 return Err(if for_login {
                     Error::BrowserRequired
                 } else {
                     Error::PermissionDenied
                 });
             }
-            code if code.is_server_error() => {
+            code if code >= 500 => {
                 return Err(Error::Upstream(if for_login {
                     "login service returned a server error"
                 } else {
@@ -354,37 +430,49 @@ impl Web {
             }
             _ => {}
         }
-        self.jar.store_all(
-            &scope,
-            response
-                .headers()
-                .get_all(SET_COOKIE)
-                .iter()
-                .map(HeaderValue::as_bytes),
-            now,
-        );
-        Ok(response)
+        for value in response.headers().get_all("set-cookie") {
+            if let Ok(header) = value.to_str() {
+                self.jar.store_set_cookie(host, header);
+            }
+        }
+        let location = response
+            .headers()
+            .get("location")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned);
+        let body = response
+            .body_mut()
+            .read_to_vec()
+            .map_err(|_| Error::Network)?;
+        Ok(Page {
+            url,
+            status,
+            location,
+            content_type,
+            body,
+        })
     }
 
-    fn follow(&mut self, response: Response) -> Result<Response, Error> {
+    fn follow(&mut self, response: Page) -> Result<Page, Error> {
         self.follow_for(response, true)
     }
 
-    fn follow_for(&mut self, mut response: Response, for_login: bool) -> Result<Response, Error> {
+    fn follow_for(&mut self, mut response: Page, for_login: bool) -> Result<Page, Error> {
         for _ in 0..8 {
-            if !matches!(
-                response.status(),
-                StatusCode::MOVED_PERMANENTLY | StatusCode::FOUND | StatusCode::SEE_OTHER
-            ) {
+            if !matches!(response.status, 301..=303) {
                 return Ok(response);
             }
             let location = response
-                .headers()
-                .get(LOCATION)
-                .and_then(|value| value.to_str().ok())
+                .location
+                .as_deref()
                 .ok_or(Error::Upstream("missing redirect location"))?;
             let mut url = response
-                .url()
+                .url
                 .join(location)
                 .map_err(|_| Error::Upstream("invalid redirect location"))?;
             if url.scheme() == "http"
@@ -409,7 +497,7 @@ impl Web {
                     Error::Expired
                 });
             }
-            response = self.send_request(self.http.get(url), for_login)?;
+            response = self.send_get(url, for_login)?;
         }
         Err(if for_login {
             Error::BrowserRequired
@@ -419,12 +507,9 @@ impl Web {
     }
 }
 
-fn request_url(url: &Url) -> RequestUrl<'_> {
-    RequestUrl::new(
-        url.scheme() == "https",
-        url.host_str().expect("HTTP origin"),
-        url.path(),
-    )
+fn host_of(url: &Url) -> Result<&str, Error> {
+    url.host_str()
+        .ok_or(Error::Upstream("invalid portal origin"))
 }
 
 fn hidden(html: &str, name: &str) -> Option<String> {

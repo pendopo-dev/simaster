@@ -21,7 +21,7 @@ pub struct PendingLogin {
     nonce: CsrfToken,
     verifier: PkceCodeVerifier,
     client: oidc::OidcClient,
-    http: oauth2::reqwest::blocking::Client,
+    http: ureq::Agent,
     jwks_url: Url,
 }
 
