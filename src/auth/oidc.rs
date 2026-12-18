@@ -1,4 +1,4 @@
-use std::{cell::Cell, time::Duration};
+use std::cell::Cell;
 
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, jwk::JwkSet};
 use oauth2::{
@@ -8,7 +8,7 @@ use oauth2::{
     basic::{
         BasicErrorResponse, BasicErrorResponseType, BasicRevocationErrorResponse, BasicTokenType,
     },
-    reqwest::{self, blocking::Client as HttpClient},
+    reqwest::blocking::Client as HttpClient,
 };
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use url::Url;
@@ -54,11 +54,7 @@ pub(crate) fn begin_login(client_id: &str, origin: &str) -> Result<PendingLogin,
     if client_id.trim().is_empty() {
         return Err(Error::ClientId);
     }
-    let http = HttpClient::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|_| Error::Network)?;
+    let http = crate::http_client()?;
     let discovery: Discovery = fetch(&http, &format!("{origin}/.well-known/openid-configuration"))?;
     if discovery.issuer != ISSUER
         || !discovery

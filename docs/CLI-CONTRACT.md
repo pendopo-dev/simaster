@@ -27,10 +27,10 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 
 Login accepts `--method auto|web|browser`. Auto chooses browser when
 `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an optional
-`--username`, reuses a valid local session, prompts for credentials on a
-terminal, and answers image CAPTCHAs with the ddddocr model first (downloaded
-once into the cache directory), prompting
-only for audio challenges, model misses, or retries after a rejection.
+`--username` and `--password-stdin`, reuses a valid local session, prompts for
+credentials on a terminal (or reads the password from stdin when
+`--password-stdin` is passed), and prompts at the terminal if CAS presents a
+CAPTCHA challenge.
 Browser requires a registered client ID and binds
 `127.0.0.1:53682/callback` for up to five minutes. If web login requires
 browser interaction, it can switch to PKCE with a configured client ID.

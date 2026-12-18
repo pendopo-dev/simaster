@@ -161,3 +161,24 @@ fn auth_status_and_logout_use_0600_session_file() {
     assert_eq!(logout["data"]["removed"], true);
     assert!(!session_file.exists());
 }
+
+#[test]
+fn auth_login_password_stdin_validates_method_and_username() {
+    simaster()
+        .args(["auth", "login", "--method", "browser", "--password-stdin"])
+        .assert()
+        .code(1)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains(
+            "--password-stdin applies to web login",
+        ));
+
+    let config_home = tempfile::tempdir().expect("tempdir should be created");
+    simaster()
+        .args(["auth", "login", "--method", "web", "--password-stdin"])
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .assert()
+        .code(1)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("--username is required"));
+}

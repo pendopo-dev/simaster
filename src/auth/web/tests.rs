@@ -328,22 +328,3 @@ fn rejected_cas_credentials_fail_as_auth_not_browser_required() {
         ))
     ));
 }
-
-#[test]
-fn ocr_rejects_a_model_that_does_not_match_the_pinned_checksum() {
-    assert_eq!(super::ocr::verify(b"not the model"), None);
-}
-
-#[test]
-fn ocr_classifies_rendered_digits_when_the_model_is_cached() {
-    let Some(path) = super::ocr::cache_path().filter(|path| path.is_file()) else {
-        eprintln!("skipping: run once with network to cache the CAPTCHA model");
-        return;
-    };
-    assert!(
-        super::ocr::read_verified(&path).is_some(),
-        "cached model is corrupt"
-    );
-    let bytes = include_bytes!("../../../tests/fixtures/captcha-digits-1234.png");
-    assert_eq!(super::ocr::classify(bytes).as_deref(), Some("1234"));
-}

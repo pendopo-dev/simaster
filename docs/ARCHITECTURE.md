@@ -26,8 +26,7 @@ loopback request target to `PendingLogin::complete`. Auth validates the callback
 exchanges the code, and persists the session. Callers receive typed session
 metadata and errors. The feature module has no dependency on clap, terminal
 output, or a browser launcher. The web feature passes each challenge to a
-caller callback and submits the answer — model-classified image challenges
-first, human answers otherwise — in the same HTTP session.
+caller callback and submits the answer in the same HTTP session.
 
 Put each new reusable operation in its feature module and keep its command
 mapping in `cli/`. A Rust SDK consumer can call the same feature operations

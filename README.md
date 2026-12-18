@@ -82,10 +82,10 @@ simaster auth status --json
 simaster auth logout
 ```
 
-Web login reuses a valid local session or prompts for credentials. Image
-CAPTCHAs are classified locally with the ddddocr model, which is downloaded
-once into the cache directory on first use; audio CAPTCHAs and classifier
-misses fall back to a terminal prompt. Browser PKCE is available
+Web login reuses a valid local session or prompts for credentials (or reads
+the password from stdin with `--username <user> --password-stdin`). If CAS
+presents a CAPTCHA, it is saved to a temp file, opened in a local viewer, and
+answered at the terminal prompt. Browser PKCE is available
 with a registered UGM ID public client. See [Authentication](docs/AUTH.md)
 for setup and verification status.
 

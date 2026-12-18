@@ -1,13 +1,10 @@
-//! SIMASTER web sessions with OCR-assisted challenge completion.
-
-use std::time::Duration;
+//! SIMASTER web sessions.
 
 use cookie_net::{Jar, RequestUrl};
-use oauth2::reqwest::{
+use reqwest::{
     StatusCode,
     blocking::{Client, RequestBuilder, Response},
-    header::{CONTENT_TYPE, COOKIE as COOKIE_HEADER, LOCATION, SET_COOKIE},
-    redirect::Policy,
+    header::{CONTENT_TYPE, COOKIE as COOKIE_HEADER, HeaderValue, LOCATION, SET_COOKIE},
 };
 use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
@@ -68,14 +65,7 @@ impl Web {
     }
 
     pub(crate) fn new(portal: &str, cas: &str, store: SecretStore) -> Result<Self, Error> {
-        // SSO only negotiates TLS 1.2 with CBC suites, which rustls cannot do,
-        // so the web client uses the platform TLS stack.
-        let http = Client::builder()
-            .use_native_tls()
-            .redirect(Policy::none())
-            .timeout(Duration::from_secs(15))
-            .build()
-            .map_err(|_| Error::Network)?;
+        let http = crate::http_client()?;
         Ok(Self {
             http,
             jar: Jar::new(),
@@ -370,7 +360,7 @@ impl Web {
                 .headers()
                 .get_all(SET_COOKIE)
                 .iter()
-                .map(oauth2::reqwest::header::HeaderValue::as_bytes),
+                .map(HeaderValue::as_bytes),
             now,
         );
         Ok(response)
@@ -428,8 +418,6 @@ impl Web {
         })
     }
 }
-
-pub mod ocr;
 
 fn request_url(url: &Url) -> RequestUrl<'_> {
     RequestUrl::new(
