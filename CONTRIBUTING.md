@@ -11,8 +11,7 @@ handling of student data. By participating, you agree to the
   2024. CI checks the MSRV.
 - **`just`** (optional) — recipes in the `justfile`.
 - **Bun** (only for the docs site) — run `bun install` at the repository root.
-- **`cargo-nextest`**, **`cargo-deny`**, **`cargo-audit`** (optional) — faster
-  tests and dependency gates. CI runs the gates; run them before dependency
+- **`cargo-deny`**, **`cargo-audit`** (optional) — dependency gates. CI runs the gates; run them before dependency
   changes.
 
 No SIMASTER account is needed. The test suite is offline.
@@ -35,7 +34,16 @@ cargo deny check                   # optional; CI enforces
 cargo audit                        # optional; CI runs weekly
 ```
 
-`just check` runs format check, clippy, tests, and docs. CI runs tests on Linux,
+For the docs site and other non-Rust files, Bun's built-in tools do the work:
+
+```bash
+bun fmt                            # format TS, MDX, Markdown, YAML, JSON, CSS
+bun fmt --check
+bun lint
+bun run --cwd apps/docs check      # astro sync, then bun check
+```
+
+`just check` runs all of the above, plus clippy, tests, and docs. CI runs tests on Linux,
 macOS, and Windows; format, clippy, MSRV, dependency, and docs jobs run on
 Ubuntu. All jobs are required checks.
 

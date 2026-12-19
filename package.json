@@ -1,7 +1,10 @@
 {
   "name": "simaster",
   "private": true,
-  "workspaces": ["apps/*"],
+  "packageManager": "bun@1.5.0",
+  "workspaces": [
+    "apps/*"
+  ],
   "scripts": {
     "api-lint": "redocly lint --config openapi/redocly.yaml openapi/simaster-web/openapi.yaml",
     "jscpd": "jscpd --format rust --min-tokens 70 --ignore \"**/tests.rs,**/tests/**\" --exit-code 1 crates/cli/src"

@@ -133,5 +133,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run api-lint
+      - run: bun fmt --check
+      - run: bun lint
       - run: bun run --cwd apps/docs check
       - run: bun run --cwd apps/docs build

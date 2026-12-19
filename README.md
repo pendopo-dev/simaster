@@ -70,6 +70,8 @@ just docs-dev
 ```
 
 The SIMASTER web API spec lives in `openapi/`. Lint it with `just api-lint`.
+Format non-Rust files with `bun fmt`; `just site` also runs `bun lint` and
+`bun check` on the docs site.
 
 ## Contributing
 

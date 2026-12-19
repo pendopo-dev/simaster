@@ -17,8 +17,10 @@ doc:
 
 check: fmt-check clippy test doc site
 
-# Lint the OpenAPI spec, then typecheck and build the docs site.
+# Lint the OpenAPI spec and the TypeScript, check formatting, then typecheck and build the docs site.
 site: api-lint
+    bun fmt --check
+    bun lint
     bun run --cwd apps/docs check
     bun run --cwd apps/docs build
 
