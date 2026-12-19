@@ -16,6 +16,37 @@ pub enum Error {
 }
 
 impl Error {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Core(err) => match err {
+                simaster_cli::Error::BrowserRequired | simaster_cli::Error::Failed(_) => {
+                    "AUTH_FAILED"
+                }
+                simaster_cli::Error::Required => "AUTH_REQUIRED",
+                simaster_cli::Error::Expired => "AUTH_EXPIRED",
+                simaster_cli::Error::PermissionDenied => "PERMISSION_DENIED",
+                simaster_cli::Error::NotImplemented(_) => "NOT_IMPLEMENTED",
+                simaster_cli::Error::NotFound(_) => "NOT_FOUND",
+                simaster_cli::Error::Network => "NETWORK",
+                simaster_cli::Error::RateLimited => "RATE_LIMITED",
+                simaster_cli::Error::Upstream(_) => "UPSTREAM_CHANGED",
+                simaster_cli::Error::Storage => "IO",
+            },
+            Self::Config(_) => "CONFIG",
+            Self::Io(_) => "IO",
+            Self::Json(_) => "INTERNAL",
+        }
+    }
+
+    pub fn message(&self) -> String {
+        let rendered = self.to_string();
+        let prefix = format!("{}: ", self.code());
+        rendered
+            .strip_prefix(&prefix)
+            .unwrap_or(&rendered)
+            .to_owned()
+    }
+
     pub fn exit_code(&self) -> ExitCode {
         match self {
             Self::Core(

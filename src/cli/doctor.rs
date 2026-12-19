@@ -2,6 +2,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Args;
 use serde::Serialize;
+use simaster_cli::auth::web::Web;
 
 use crate::config;
 use crate::error::Error;
@@ -50,6 +51,7 @@ struct Meta {
 pub fn run(json: bool) -> Result<(), Error> {
     let config_dir = config::config_dir().map(|path| path.display().to_string());
     let config_dir_display = config_dir.as_deref().unwrap_or("unavailable");
+    let (auth, auth_check) = check_local_auth();
 
     let checks = vec![
         Check {
@@ -57,11 +59,7 @@ pub fn run(json: bool) -> Result<(), Error> {
             status: if config_dir.is_some() { "ok" } else { "warn" },
             detail: config_dir_display.to_owned(),
         },
-        Check {
-            name: "auth",
-            status: "warn",
-            detail: "session is not checked by doctor".to_string(),
-        },
+        auth_check,
         Check {
             name: "network",
             status: "skipped",
@@ -77,10 +75,7 @@ pub fn run(json: bool) -> Result<(), Error> {
                 os: std::env::consts::OS,
                 arch: std::env::consts::ARCH,
                 config_dir,
-                auth: AuthState {
-                    provider: None,
-                    status: "not_checked",
-                },
+                auth,
                 checks,
             },
             meta: Meta {
@@ -98,11 +93,52 @@ pub fn run(json: bool) -> Result<(), Error> {
     println!("os: {}", std::env::consts::OS);
     println!("arch: {}", std::env::consts::ARCH);
     println!("config_dir: {config_dir_display}");
-    println!("auth: not checked");
+    match auth.provider.as_deref() {
+        Some(provider) => println!("auth: {} ({provider})", auth.status),
+        None => println!("auth: {}", auth.status),
+    }
     println!("checks:");
     for check in &checks {
         println!("  {:7} {}: {}", check.status, check.name, check.detail);
     }
 
     Ok(())
+}
+
+fn check_local_auth() -> (AuthState, Check) {
+    match Web::open().and_then(|web| web.status()) {
+        Ok(Some(username)) => (
+            AuthState {
+                provider: Some("web".to_owned()),
+                status: "signed_in",
+            },
+            Check {
+                name: "auth",
+                status: "ok",
+                detail: format!("signed in as {username} (web, local session file)"),
+            },
+        ),
+        Ok(None) => (
+            AuthState {
+                provider: None,
+                status: "signed_out",
+            },
+            Check {
+                name: "auth",
+                status: "warn",
+                detail: "not signed in; run `simaster auth login`".to_owned(),
+            },
+        ),
+        Err(_) => (
+            AuthState {
+                provider: None,
+                status: "error",
+            },
+            Check {
+                name: "auth",
+                status: "error",
+                detail: "local session storage could not be accessed".to_owned(),
+            },
+        ),
+    }
 }
