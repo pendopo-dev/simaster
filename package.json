@@ -10,7 +10,7 @@
     "jscpd": "jscpd --format rust --min-tokens 70 --ignore \"**/tests.rs,**/tests/**\" --exit-code 1 crates/cli/src"
   },
   "devDependencies": {
-    "@redocly/cli": "2.77.0",
+    "@redocly/cli": "2.94.0",
     "jscpd": "5.4.3"
   }
 }
