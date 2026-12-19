@@ -1,35 +1,62 @@
-//! SIMASTER feature modules.
+//! SIMASTER core library.
 #![warn(unreachable_pub)]
 
 pub mod api;
 pub mod auth;
 pub mod profile;
 
-/// Typed errors returned by SIMASTER library operations.
+use std::path::PathBuf;
+
+use directories::ProjectDirs;
+
+/// Platform-appropriate configuration directory for SIMASTER (`id.ugm.simaster`).
+pub fn config_dir() -> Option<PathBuf> {
+    ProjectDirs::from("id", "ugm", "simaster").map(|dirs| dirs.config_dir().to_path_buf())
+}
+
+/// Typed domain errors returned by SIMASTER library operations.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("AUTH_FAILED: browser interaction or MFA is required by CAS")]
+    #[error("browser interaction or MFA is required by CAS")]
     BrowserRequired,
-    #[error("AUTH_REQUIRED: not signed in; run `simaster auth login`")]
+    #[error("not signed in")]
     Required,
-    #[error("AUTH_EXPIRED: session expired; run `simaster auth login`")]
+    #[error("session expired")]
     Expired,
-    #[error("AUTH_FAILED: {0}")]
+    #[error("{0}")]
     Failed(&'static str),
-    #[error("PERMISSION_DENIED: upstream refused access")]
+    #[error("upstream refused access")]
     PermissionDenied,
-    #[error("NOT_IMPLEMENTED: {0}")]
+    #[error("{0}")]
     NotImplemented(&'static str),
-    #[error("NOT_FOUND: {0}")]
+    #[error("{0}")]
     NotFound(String),
-    #[error("NETWORK: request failed")]
+    #[error("request failed")]
     Network,
-    #[error("RATE_LIMITED: the upstream service asked the client to slow down")]
+    #[error("the upstream service asked the client to slow down")]
     RateLimited,
-    #[error("UPSTREAM_CHANGED: {0}")]
+    #[error("{0}")]
     Upstream(&'static str),
-    #[error("IO: local session storage could not be accessed")]
+    #[error("local session storage could not be accessed")]
     Storage,
+}
+
+impl Error {
+    /// Stable machine-readable error code shared across CLI, MCP, and SDK callers.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::BrowserRequired | Self::Failed(_) => "AUTH_FAILED",
+            Self::Required => "AUTH_REQUIRED",
+            Self::Expired => "AUTH_EXPIRED",
+            Self::PermissionDenied => "PERMISSION_DENIED",
+            Self::NotImplemented(_) => "NOT_IMPLEMENTED",
+            Self::NotFound(_) => "NOT_FOUND",
+            Self::Network => "NETWORK",
+            Self::RateLimited => "RATE_LIMITED",
+            Self::Upstream(_) => "UPSTREAM_CHANGED",
+            Self::Storage => "IO",
+        }
+    }
 }
 
 pub(crate) fn http_client() -> ureq::Agent {

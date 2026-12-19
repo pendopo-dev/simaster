@@ -1,5 +1,5 @@
 use clap::{Args, Subcommand};
-use simaster_cli::{
+use simaster::{
     auth::web::Web,
     profile::{self, Identity, UserProfile},
 };

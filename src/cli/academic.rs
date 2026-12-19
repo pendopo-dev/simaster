@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 use clap::{Args, Subcommand};
 use serde::Serialize;
-use simaster_cli::{
+use simaster::{
     api::{
         self, AttendanceDetail, AttendanceEntry, CheckInMethod, ExamEntry, ExamKind, GradeEntry,
         GradeSummary, MeetingStatus, ScheduleEntry,
@@ -337,7 +337,7 @@ fn format_exams(entries: &[ExamEntry]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use simaster_cli::api::{Meeting, TranscriptCourse};
+    use simaster::api::{Meeting, TranscriptCourse};
 
     use super::*;
 

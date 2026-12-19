@@ -328,3 +328,14 @@ fn rejected_cas_credentials_fail_as_auth_not_browser_required() {
         ))
     ));
 }
+
+#[test]
+fn with_cookie_uses_in_memory_session_and_is_send_sync() {
+    fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<Web>();
+
+    let mut web = Web::with_cookie("mock-student", "mock-cookie").unwrap();
+    assert_eq!(web.status().unwrap().as_deref(), Some("mock-student"));
+    assert!(web.logout().unwrap());
+    assert_eq!(web.status().unwrap(), None);
+}
