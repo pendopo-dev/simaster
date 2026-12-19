@@ -23,6 +23,9 @@
 ## Code structure
 
 - Keep the single-crate layout (`docs/adr/0001-single-crate.md`) and name files strictly by architectural role (e.g. `auth/web.rs`, `api/web.rs`, `cli/academic.rs`) rather than splitting into ad-hoc subfeature files to chase an arbitrary line limit.
+- Strict layer boundary: `src/main.rs` (`cli/`, `error.rs`, `output.rs`) is the CLI adapter only; `src/lib.rs` (`auth/`, `api/`, `profile/`) is the reusable `simaster` core library. Dependency direction is strictly one-way (`cli -> core`).
+- Core library modules must never depend on `clap`, terminal prompts/I/O, stdout/stderr formatting, exit codes, or CLI command strings in error messages; canonical error codes live on `simaster::Error::code()`, and CLI hints/formatting live in `src/error.rs`.
+- Keep transport/storage seams injectable (`Web::with_cookie`, CAPTCHA callbacks, single `simaster::config_dir()`) so future MCP servers, SDKs, or HTTP APIs can reuse the core library without touching disk or terminal I/O.
 - No re-exports.
 - No `#[path = "..."]`.
 - No `include!`.
