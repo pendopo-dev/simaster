@@ -6,17 +6,45 @@ mod output;
 use std::process::ExitCode;
 
 use clap::Parser;
+use serde::Serialize;
 use tracing_subscriber::{EnvFilter, filter::filter_fn, prelude::*};
 
 use crate::cli::Cli;
 
+#[derive(Serialize)]
+struct ErrorEnvelope<'a> {
+    schema_version: u8,
+    error: ErrorBody<'a>,
+}
+
+#[derive(Serialize)]
+struct ErrorBody<'a> {
+    code: &'a str,
+    message: String,
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    let json = cli.json;
     init_tracing(cli.verbose);
     match cli::run(cli) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("error: {error}");
+            if json {
+                let envelope = ErrorEnvelope {
+                    schema_version: 1,
+                    error: ErrorBody {
+                        code: error.code(),
+                        message: error.message(),
+                    },
+                };
+                match serde_json::to_string_pretty(&envelope) {
+                    Ok(rendered) => eprintln!("{rendered}"),
+                    Err(_) => eprintln!("error: {error}"),
+                }
+            } else {
+                eprintln!("error: {error}");
+            }
             error.exit_code()
         }
     }

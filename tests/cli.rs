@@ -80,8 +80,10 @@ fn semester_flag_is_offered_only_on_semester_scoped_reads() {
 
 #[test]
 fn doctor_json_has_stable_envelope_and_version() {
+    let config_home = tempfile::tempdir().expect("tempdir should be created");
     let output = simaster()
         .args(["doctor", "--json"])
+        .env("XDG_CONFIG_HOME", config_home.path())
         .output()
         .expect("doctor should run");
 
@@ -91,7 +93,7 @@ fn doctor_json_has_stable_envelope_and_version() {
 
     assert_eq!(value["schema_version"], 1);
     assert_eq!(value["data"]["version"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(value["data"]["auth"]["status"], "not_checked");
+    assert_eq!(value["data"]["auth"]["status"], "signed_out");
     assert!(value["data"]["auth"]["provider"].is_null());
     assert!(value["meta"]["generated_at_unix"].is_u64());
 }
@@ -145,9 +147,38 @@ fn auth_status_and_logout_use_0600_session_file() {
     assert_eq!(status["data"]["username"], "mock-student");
     assert_eq!(status["data"]["storage"], "file");
 
+    let doctor = run_json(&["doctor", "--json"]);
+    assert_eq!(doctor["data"]["auth"]["status"], "signed_in");
+    assert_eq!(doctor["data"]["auth"]["provider"], "web");
+    assert_eq!(doctor["data"]["checks"][1]["name"], "auth");
+    assert_eq!(doctor["data"]["checks"][1]["status"], "ok");
+
     let logout = run_json(&["auth", "logout", "--json"]);
     assert_eq!(logout["data"]["removed"], true);
     assert!(!session_file.exists());
+}
+
+#[test]
+fn json_flag_emits_structured_error_on_stderr() {
+    let config_home = tempfile::tempdir().expect("tempdir should be created");
+    let output = simaster()
+        .args(["auth", "login", "--password-stdin", "--json"])
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .output()
+        .expect("command should run");
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty(), "stdout must stay empty on error");
+    let value: serde_json::Value =
+        serde_json::from_slice(&output.stderr).expect("stderr must be valid JSON");
+    assert_eq!(value["schema_version"], 1);
+    assert_eq!(value["error"]["code"], "CONFIG");
+    assert!(
+        value["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("--username is required")
+    );
 }
 
 #[test]

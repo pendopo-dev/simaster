@@ -178,7 +178,21 @@ Changing an exit code requires an RFC; a command must not return 0 after a faile
 | `IO` | A local file or stdout operation failed. | 1 |
 | `INTERNAL` | An unexpected internal failure. | 1 |
 
-Typed errors print to stderr. Auth failures include their error code in the message. A JSON error shape is not emitted yet; when added, the code remains the contract and the message is redacted.
+Typed errors print to stderr and leave stdout empty. In human mode, auth and
+command failures include their error code in the message. When `--json` is
+passed, errors emit a structured JSON envelope on stderr:
+
+```json
+{
+  "schema_version": 1,
+  "error": {
+    "code": "AUTH_REQUIRED",
+    "message": "not signed in; run `simaster auth login`"
+  }
+}
+```
+
+The `error.code` matches the table above and `error.message` is redacted.
 
 ## Configuration and environment
 
