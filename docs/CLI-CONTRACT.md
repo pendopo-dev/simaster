@@ -11,8 +11,8 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster doctor` | available | local | Offline diagnostics. |
 | `simaster doctor --json` | available | local | Stable envelope; `schema_version: 1`. |
 | `simaster completions <shell>` | available | local | `bash`, `zsh`, `fish`, `powershell`, `elvish`. |
-| `simaster auth login` | available | web / UGM ID | Web login (default) or browser PKCE with a registered public client. |
-| `simaster auth status` | available | local | Read local session metadata and report local expiry. |
+| `simaster auth login` | available | web | SIMASTER web login with local session reuse or `--password-stdin`. |
+| `simaster auth status` | available | local | Read local session metadata. |
 | `simaster auth logout` | available | local | Delete the local session file. |
 | `simaster profile show` | available | web | Student profile from SIMASTER web biodata. |
 | `simaster whoami` | available | web | Basic identity (`username`, `name`, `email`) from SIMASTER web. |
@@ -25,15 +25,10 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster transcript show` | available | web | Provisional transcript. |
 | `simaster exams list` | available | web | Midterm and final exam schedule. |
 
-Login accepts `--method web|browser|auto` and defaults to `web`. Auto chooses
-browser when `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an
-optional `--username` and `--password-stdin`, reuses a valid local session,
-prompts for credentials on a terminal (or reads the password from stdin when
-`--password-stdin` is passed), and prompts at the terminal if CAS presents a
-CAPTCHA challenge.
-Browser requires a registered client ID and binds
-`127.0.0.1:53682/callback` for up to five minutes. If web login requires
-browser interaction, it can switch to PKCE with a configured client ID.
+Login accepts an optional `--username` and `--password-stdin`, reuses a valid
+local session, prompts for credentials on a terminal (or reads the password
+from stdin when `--password-stdin` is passed), and prompts at the terminal if
+CAS presents a CAPTCHA challenge.
 
 ## Global flags
 
@@ -191,11 +186,10 @@ Precedence, highest first: command-line flags; `SIMASTER_*` environment variable
 
 | Variable | Status | Purpose |
 |---|---|---|
-| `SIMASTER_CLIENT_ID` | available | Registered UGM ID public/native client ID. Required for login. |
 | `RUST_LOG` | available | Log filter; overrides `--verbose`. |
 | `NO_COLOR` | available | Disable color in human output. |
 
-For SIMASTER logs, precedence is `RUST_LOG` > `--verbose` > default `warn`. A public/native client uses `token_endpoint_auth_method=none`.
+For SIMASTER logs, precedence is `RUST_LOG` > `--verbose` > default `warn`.
 
 ## Help, completions, and versioning
 

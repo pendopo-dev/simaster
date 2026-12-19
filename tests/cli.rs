@@ -97,26 +97,14 @@ fn doctor_json_has_stable_envelope_and_version() {
 }
 
 #[test]
-fn auth_login_help_exposes_browser_methods_without_vnext() {
+fn auth_login_help_documents_web_flags() {
     simaster()
         .args(["auth", "login", "--help"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("auto"))
-        .stdout(predicate::str::contains("browser"))
-        .stdout(predicate::str::contains("web"))
+        .stdout(predicate::str::contains("--username"))
+        .stdout(predicate::str::contains("--password-stdin"))
         .stdout(predicate::str::contains("vnext").not());
-}
-
-#[test]
-fn auth_login_requires_registered_client_id() {
-    simaster()
-        .args(["auth", "login", "--method", "browser"])
-        .env_remove("SIMASTER_CLIENT_ID")
-        .assert()
-        .code(1)
-        .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains("CONFIG: set SIMASTER_CLIENT_ID"));
 }
 
 #[test]
@@ -163,19 +151,10 @@ fn auth_status_and_logout_use_0600_session_file() {
 }
 
 #[test]
-fn auth_login_password_stdin_validates_method_and_username() {
-    simaster()
-        .args(["auth", "login", "--method", "browser", "--password-stdin"])
-        .assert()
-        .code(1)
-        .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains(
-            "--password-stdin applies to web login",
-        ));
-
+fn auth_login_password_stdin_requires_username_off_tty() {
     let config_home = tempfile::tempdir().expect("tempdir should be created");
     simaster()
-        .args(["auth", "login", "--method", "web", "--password-stdin"])
+        .args(["auth", "login", "--password-stdin"])
         .env("XDG_CONFIG_HOME", config_home.path())
         .assert()
         .code(1)

@@ -9,8 +9,8 @@ src/
 ├── lib.rs       Feature modules, the library `Error`, and HTTP status mapping
 ├── output.rs    `schema_version: 1` JSON envelope and timestamps
 ├── auth/
-│   ├── mod.rs   Pending login, callback validation, local session store
-│   ├── oidc.rs  UGM ID discovery, code exchange, and ID-token verification
+│   ├── mod.rs   Local auth module root
+│   ├── store.rs User-private `0600` local session file storage
 │   └── web.rs   Web and CAS login, challenge handling, cookie reuse, and session HTML fetch
 ├── profile/
 │   └── mod.rs   SIMASTER web `/akademik/data_mahasiswa/pddikti_biodata` identity and profile queries
@@ -20,12 +20,10 @@ src/
 └── cli/         Argument parsing, browser and loopback, JSON and terminal output
 ```
 
-The CLI calls `auth::begin_login`, opens the authorization URL, and supplies the
-loopback request target to `PendingLogin::complete`. Auth validates the callback,
-exchanges the code, and persists the session. Callers receive typed session
-metadata and errors. The feature module has no dependency on clap, terminal
-output, or a browser launcher. The web feature passes each challenge to a
-caller callback and submits the answer in the same HTTP session.
+The CLI calls `auth::web::Web` to reuse or establish a local SIMASTER web
+session, passing each CAPTCHA challenge to a caller callback and submitting
+the answer in the same HTTP session. The feature module has no dependency on
+clap, terminal output, or a browser launcher.
 
 Put each new reusable operation in its feature module and keep its command
 mapping in `cli/`. A Rust SDK consumer can call the same feature operations
@@ -39,8 +37,8 @@ are per-session and are never stored or logged.
 
 ## Verification
 
-Browser login tests use local HTTP mock discovery, token, and JWKS endpoints.
-The callback crosses a loopback listener and the test stores the session in
-a temporary `0600` file. PR CI makes no authenticated SIMASTER or UGM ID calls.
-See [Authentication](AUTH.md) for endpoint evidence and
-[the CLI contract](CLI-CONTRACT.md) for help, output, and exit codes.
+Web login, profile, and academic read tests use local HTTP mock servers with
+sanitized HTML fixtures and temporary `0600` session files. PR CI makes no
+authenticated SIMASTER calls. See [Authentication](AUTH.md) for endpoint
+evidence and [the CLI contract](CLI-CONTRACT.md) for help, output, and exit
+codes.
