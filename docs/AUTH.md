@@ -10,19 +10,15 @@ simaster auth logout
 
 Web login checks the saved cookie against SIMASTER before prompting. Omit
 `--username` to reuse the saved account or enter a username at the prompt.
-A fresh login reads the password with terminal echo disabled. If direct login
-doesn't establish a session, the CLI can try UGM CAS; credentials that CAS
-rejects fail as an authentication error (exit 3). UGM's SSO endpoint only
-completes a TLS 1.2 handshake with CBC cipher suites, which rustls does not
-implement, so the web login client uses the platform TLS stack while the
-UGM ID PKCE client keeps rustls. When SIMASTER presents
-a CAPTCHA, the CLI first classifies image challenges with the ddddocr model,
-which is downloaded once (about 54 MB, SHA-256 pinned) into the cache
-directory on first use and then works offline. Challenges the model cannot
-answer — audio CAPTCHAs and any image after a rejected answer — are saved to
-a temp file, opened in a local viewer, and answered at the terminal prompt.
-Every answer goes back in the same HTTP session that fetched the challenge;
-the portal allows up to five challenges per login.
+A fresh login reads the password with terminal echo disabled, or from stdin
+when `--username <user> --password-stdin` is passed for non-interactive use.
+If direct login doesn't establish a session, the CLI can try UGM CAS;
+credentials that CAS rejects fail as an authentication error (exit 3). HTTP
+clients use the platform TLS stack (`native-tls`) so UGM's SSO TLS 1.2 CBC
+cipher suites work cleanly. When SIMASTER presents a CAPTCHA, the challenge is
+saved to a temp file, opened in a local viewer, and answered at the terminal
+prompt. Every answer goes back in the same HTTP session that fetched the
+challenge; the portal allows up to five challenges per login.
 
 If CAS requires browser interaction, the CLI can switch to browser PKCE when
 `SIMASTER_CLIENT_ID` is configured. That handoff requires a registered public
@@ -72,10 +68,13 @@ with a DTI-registered client is tracked in [#35](https://github.com/pendopo-dev/
 ## Local sessions
 
 The CLI stores the web cookie or browser access token with its session metadata
-in the OS keyring. A working keyring is required. On Linux this is a Secret Service provider.
-`auth status` reads local records, preferring the web record when present.
-It reports browser token expiry when available. `auth logout` clears both records. It leaves the
-browser's UGM session active.
+in a user-private `0600` file under the platform config directory
+(`sessions/web.json` or `sessions/ugm-id.json`, inside a `0700` `sessions/`
+directory on Unix).
+`auth status` reads local records, preferring the web record when present, and
+reports `"storage": "file"` in JSON output.
+It reports browser token expiry when available. `auth logout` deletes both
+local session files. It leaves the browser's UGM session active.
 
 The authentication strategy is recorded in [ADR 0002](adr/0002-auth-strategy.md).
 

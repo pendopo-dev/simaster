@@ -2,9 +2,6 @@
 //!
 //! Provenance: official UGM ID OpenAPI (`documented by UGM`, `live-tested: no`).
 
-use std::time::Duration;
-
-use reqwest::blocking::Client as HttpClient;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::{
@@ -91,22 +88,21 @@ fn fetch_json<T: DeserializeOwned>(
     path: &str,
     access_token: &str,
 ) -> Result<T, Error> {
-    let http = HttpClient::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(15))
-        .build()
-        .map_err(|_| Error::Network)?;
+    let http = crate::http_client();
     let url = format!("{}{path}", origin.trim_end_matches('/'));
-    let response = http
+    let mut response = http
         .get(&url)
-        .bearer_auth(access_token)
-        .header(reqwest::header::ACCEPT, "application/json")
-        .send()
+        .header("Authorization", &format!("Bearer {access_token}"))
+        .header("Accept", "application/json")
+        .call()
         .map_err(|_| Error::Network)?;
 
     match response.status().as_u16() {
         200 => {
-            let bytes = response.bytes().map_err(|_| Error::Network)?;
+            let bytes = response
+                .body_mut()
+                .read_to_vec()
+                .map_err(|_| Error::Network)?;
             serde_json::from_slice(&bytes)
                 .map_err(|_| Error::Upstream("unexpected JSON payload from UGM ID"))
         }

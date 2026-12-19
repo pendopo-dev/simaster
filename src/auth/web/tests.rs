@@ -3,6 +3,7 @@ use std::{collections::HashMap, thread};
 use tiny_http::{Header, Method, Request, Response, Server};
 
 use super::Web;
+use crate::auth::store::SecretStore;
 
 fn respond(request: Request, status: u16, body: &str, headers: &[(&str, &str)]) {
     let mut response = Response::from_string(body).with_status_code(status);
@@ -28,8 +29,8 @@ fn form(request: &mut Request) -> HashMap<String, String> {
     url::form_urlencoded::parse(&body).into_owned().collect()
 }
 
-fn mock_entry() -> keyring::Entry {
-    keyring::Entry::new_with_credential(Box::<keyring::mock::MockCredential>::default())
+fn mock_entry() -> SecretStore {
+    SecretStore::temp()
 }
 
 #[test]
@@ -326,23 +327,4 @@ fn rejected_cas_credentials_fail_as_auth_not_browser_required() {
             "UGM CAS returned the sign-in page; check the username and password"
         ))
     ));
-}
-
-#[test]
-fn ocr_rejects_a_model_that_does_not_match_the_pinned_checksum() {
-    assert_eq!(super::ocr::verify(b"not the model"), None);
-}
-
-#[test]
-fn ocr_classifies_rendered_digits_when_the_model_is_cached() {
-    let Some(path) = super::ocr::cache_path().filter(|path| path.is_file()) else {
-        eprintln!("skipping: run once with network to cache the CAPTCHA model");
-        return;
-    };
-    assert!(
-        super::ocr::read_verified(&path).is_some(),
-        "cached model is corrupt"
-    );
-    let bytes = include_bytes!("../../../tests/fixtures/captcha-digits-1234.png");
-    assert_eq!(super::ocr::classify(bytes).as_deref(), Some("1234"));
 }

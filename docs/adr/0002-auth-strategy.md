@@ -26,7 +26,7 @@ The authorize description says `code_challenge` is required, while the machine s
 - **vNext:** data adapter only. If it does not accept the official token, use the web data adapter. Never add a mobile-client auth provider or secret.
 - **No write scopes by default.** Request only the read-only scopes needed.
 - **Confidential-only fallback:** do not ship a secret. Keep the web fallback, allow a user-registered confidential client from the environment or keyring, or revisit a backend-for-frontend in an RFC. No BFF exists in v0.
-- **Storage:** keyring-first, `0600` file fallback, no password storage for browser PKCE, redaction everywhere.
+- **Storage:** user-private `0600` session file in the platform config directory, no password storage for browser PKCE, redaction everywhere.
 
 The current design is in [`docs/AUTH.md`](../AUTH.md).
 

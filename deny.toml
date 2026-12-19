@@ -1,11 +1,7 @@
 [advisories]
 version = 2
 yanked = "warn"
-ignore = [
-    # chrono is unmaintained; it enters only through oauth2's default features.
-    # Drop this once oauth2 no longer depends on chrono.
-    { id = "RUSTSEC-2026-0543", reason = "transitive via oauth2" },
-]
+ignore = []
 
 [licenses]
 version = 2
@@ -17,17 +13,12 @@ allow = [
     "BSD-3-Clause",
     "ISC",
     "Unicode-3.0",
-    "Zlib",
     "Unlicense",
-    "BSL-1.0",
     "MPL-2.0",
-    # libfuzzer-sys pulls NCSA through image's avif feature, which ddddocr
-    # defaults enable for the OSI-approved NCSA license.
-    "NCSA",
 ]
 confidence-threshold = 0.8
-# Mozilla's trust roots bundled by the HTTPS client.
-exceptions = [{ allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" }]
+# Mozilla's trust roots bundled by ureq.
+exceptions = [{ allow = ["CDLA-Permissive-2.0"], crate = "webpki-root-certs" }]
 
 [bans]
 multiple-versions = "warn"

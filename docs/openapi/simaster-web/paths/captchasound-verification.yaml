@@ -33,11 +33,9 @@ post:
     restart. The failure status code was not captured; treat any non-302 as
     "retry the challenge".
 
-    Solving the CAPTCHA programmatically is now in scope for the user's own
-    login: the CLI classifies image challenges with the ddddocr model, downloaded
-    once into the cache directory and SHA-256 pinned, and escalates audio challenges,
-    model misses, and re-presented challenges to a human at the terminal (the
-    "Cookie import" candidate in `docs/AUTH.md` remains an option).
+    When SIMASTER presents a CAPTCHA during CAS login, the CLI saves the
+    challenge to a temporary file, opens it in a local viewer, and prompts
+    the user at the terminal.
   security: []
   x-provenance: 'HAR captures 2026-11-11, recorded in issue #52'
   x-status: unverified

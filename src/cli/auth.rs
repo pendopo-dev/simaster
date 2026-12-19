@@ -12,7 +12,7 @@ use simaster_cli::Error as CoreError;
 use crate::{
     auth::{
         self, PendingLogin, SessionStatus, SessionStore,
-        web::{Challenge, Web, ocr},
+        web::{Challenge, Web},
     },
     error::Error,
     output,
@@ -39,10 +39,13 @@ enum AuthCommand {
         /// UGM username for web login. Omit to reuse the cached account or be prompted.
         #[arg(long)]
         username: Option<String>,
+        /// Read the UGM password from stdin instead of prompting (web login only).
+        #[arg(long)]
+        password_stdin: bool,
     },
     /// Show safe metadata for the local session, including expiry.
     Status,
-    /// Remove the local credentials from the OS keyring.
+    /// Remove the local session credentials.
     Logout,
 }
 
@@ -55,17 +58,28 @@ enum LoginMethod {
 
 pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
     match auth.command {
-        AuthCommand::Login { method, username } => {
+        AuthCommand::Login {
+            method,
+            username,
+            password_stdin,
+        } => {
             let client_id = std::env::var("SIMASTER_CLIENT_ID").ok();
             let use_web = matches!(method, LoginMethod::Web)
                 || matches!(method, LoginMethod::Auto) && client_id.is_none();
             if use_web {
-                match web_login(username.as_deref(), json) {
+                match web_login(username.as_deref(), password_stdin, json) {
                     Err(Error::Core(CoreError::BrowserRequired)) if client_id.is_some() => {}
                     result => return result,
                 }
-            } else if username.is_some() {
-                return Err(Error::Config("--username applies to web login".to_owned()));
+            } else {
+                if username.is_some() {
+                    return Err(Error::Config("--username applies to web login".to_owned()));
+                }
+                if password_stdin {
+                    return Err(Error::Config(
+                        "--password-stdin applies to web login".to_owned(),
+                    ));
+                }
             }
             let client_id = client_id.ok_or(CoreError::ClientId)?;
             let pending = auth::begin_login(&client_id)?;
@@ -98,24 +112,52 @@ pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
     }
 }
 
-fn web_login(username: Option<&str>, json: bool) -> Result<(), Error> {
+fn web_login(username: Option<&str>, password_stdin: bool, json: bool) -> Result<(), Error> {
     let mut web = Web::open()?;
     if let Some(username) = web.reuse(username)? {
         return print_web(&username, "web", json);
     }
 
-    if !io::stdin().is_terminal() {
+    let (username, password) = if password_stdin {
+        let username = match username {
+            Some(username) => username.to_owned(),
+            None if io::stdin().is_terminal() => prompt("UGM username: ")?,
+            None => {
+                return Err(Error::Config(
+                    "--username is required with --password-stdin when stdin is not a terminal"
+                        .to_owned(),
+                ));
+            }
+        };
+        let password = read_password_stdin()?;
+        (username, password)
+    } else {
+        if !io::stdin().is_terminal() {
+            return Err(Error::Config(
+                "web login needs a terminal for credentials (or pass --username <user> --password-stdin)".to_owned(),
+            ));
+        }
+        let username = match username {
+            Some(username) => username.to_owned(),
+            None => prompt("UGM username: ")?,
+        };
+        let password = rpassword::prompt_password("UGM password: ")?;
+        (username, password)
+    };
+    web.login(&username, &password, human_answer)?;
+    print_web(&username, "web", json)
+}
+
+fn read_password_stdin() -> Result<String, Error> {
+    let mut line = String::new();
+    io::stdin().read_line(&mut line)?;
+    let password = line.trim_end_matches(['\r', '\n']).to_owned();
+    if password.is_empty() {
         return Err(Error::Config(
-            "web login needs a terminal for credentials".to_owned(),
+            "password on stdin must not be empty".to_owned(),
         ));
     }
-    let username = match username {
-        Some(username) => username.to_owned(),
-        None => prompt("UGM username: ")?,
-    };
-    let password = rpassword::prompt_password("UGM password: ")?;
-    web.login(&username, &password, assisted_answer)?;
-    print_web(&username, "web", json)
+    Ok(password)
 }
 
 fn prompt(label: &str) -> io::Result<String> {
@@ -126,20 +168,8 @@ fn prompt(label: &str) -> io::Result<String> {
     Ok(line.trim().to_owned())
 }
 
-/// Answer image challenges with the OCR model first; escalate to the human
-/// once a previous answer was rejected or the model came up empty. Audio
-/// challenges always reach the human.
 #[allow(clippy::needless_pass_by_value)]
-fn assisted_answer(challenge: Challenge) -> Result<String, CoreError> {
-    if !challenge.rejected
-        && let Some(answer) = ocr::classify(&challenge.bytes)
-    {
-        return Ok(answer);
-    }
-    human_answer(&challenge)
-}
-
-fn human_answer(challenge: &Challenge) -> Result<String, CoreError> {
+fn human_answer(challenge: Challenge) -> Result<String, CoreError> {
     let failure = |_| CoreError::Failed("could not display the CAPTCHA challenge");
     let mut file = tempfile::Builder::new()
         .suffix(challenge.extension)
@@ -162,7 +192,7 @@ fn print_web(username: &str, source: &'static str, json: bool) -> Result<(), Err
         print_data(
             serde_json::json!({
                 "status": "signed_in", "provider": "web", "username": username,
-                "scopes": [], "expires_at_unix": null, "storage": "keyring",
+                "scopes": [], "expires_at_unix": null, "storage": "file",
             }),
             source,
         )
@@ -223,7 +253,7 @@ fn print_status(
                 "username": session.as_ref().and_then(|session| session.username.as_deref()),
                 "scopes": session.as_ref().map(|session| session.scopes.as_slice()).unwrap_or_default(),
                 "expires_at_unix": session.as_ref().map(|session| session.expires_at_unix),
-                "storage": "keyring",
+                "storage": "file",
             }),
             source,
         );

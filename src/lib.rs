@@ -32,8 +32,22 @@ pub enum Error {
     RateLimited,
     #[error("UPSTREAM_CHANGED: {0}")]
     Upstream(&'static str),
-    #[error("IO: the OS keyring could not be accessed")]
+    #[error("IO: local session storage could not be accessed")]
     Storage,
+}
+
+pub(crate) fn http_client() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .timeout_global(Some(std::time::Duration::from_secs(15)))
+        .tls_config(
+            ureq::tls::TlsConfig::builder()
+                .provider(ureq::tls::TlsProvider::NativeTls)
+                .build(),
+        )
+        .build()
+        .into()
 }
 
 pub(crate) fn from_http_status(status: u16, upstream_message: &'static str) -> Error {

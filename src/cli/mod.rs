@@ -65,7 +65,7 @@ pub fn run(cli: Cli) -> Result<(), Error> {
         Command::Attendance(attendance) => academic::run_attendance(&attendance, cli.json),
         Command::Transcript(transcript) => academic::run_transcript(&transcript, cli.json),
         Command::Exams(exams) => academic::run_exams(&exams, cli.json),
-        Command::Doctor(doctor) => doctor::run(doctor, cli.json),
+        Command::Doctor(_) => doctor::run(cli.json),
         Command::Completions(completions) => completions::run(&completions),
     }
 }

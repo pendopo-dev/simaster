@@ -254,13 +254,14 @@ pub(super) fn parse_grades_html(html: &str, semester: &str) -> Result<Vec<GradeE
     let mut entries = Vec::with_capacity(table.rows.len());
     for row in &table.rows {
         let course = graded_course(row, &table.cols)?;
-        let grade_point = match row[table.cols[4]].lines.first() {
-            None => None,
-            Some(raw) => Some(
+        let grade_point = row[table.cols[4]]
+            .lines
+            .first()
+            .map(|raw| {
                 parse_decimal(raw)
-                    .ok_or(Error::Upstream("invalid grade point in SIMASTER web HTML"))?,
-            ),
-        };
+                    .ok_or(Error::Upstream("invalid grade point in SIMASTER web HTML"))
+            })
+            .transpose()?;
         if course.grade.is_some() != grade_point.is_some() {
             return Err(Error::Upstream("incomplete grade row in SIMASTER web HTML"));
         }
@@ -669,14 +670,12 @@ fn course_and_class(cell: &[String]) -> Result<(&str, &str), Error> {
     match cell {
         [name, class] => class
             .strip_prefix("Kelas: ")
-            .map(|class| (name.as_str(), class))
-            .ok_or(Error::Upstream(
-                "unexpected course cell in SIMASTER web HTML",
-            )),
-        _ => Err(Error::Upstream(
-            "unexpected course cell in SIMASTER web HTML",
-        )),
+            .map(|class| (name.as_str(), class)),
+        _ => None,
     }
+    .ok_or(Error::Upstream(
+        "unexpected course cell in SIMASTER web HTML",
+    ))
 }
 
 fn parse_decimal(raw: &str) -> Option<f64> {

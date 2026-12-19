@@ -12,8 +12,8 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster doctor --json` | available | local | Stable envelope; `schema_version: 1`. |
 | `simaster completions <shell>` | available | local | `bash`, `zsh`, `fish`, `powershell`, `elvish`. |
 | `simaster auth login` | available | UGM ID | Web login or browser PKCE with a registered public client. |
-| `simaster auth status` | available | local | Read keyring metadata and report local expiry. |
-| `simaster auth logout` | available | local | Delete the local keyring session. |
+| `simaster auth status` | available | local | Read local session metadata and report local expiry. |
+| `simaster auth logout` | available | local | Delete the local session file. |
 | `simaster profile show` | available | UGM ID | Full profile from `/user/me`. |
 | `simaster whoami` | available | UGM ID | Basic identity from `/api/me`. |
 | `simaster schedule today` | available | web / vnext-gateway | Today's class schedule (`vnext-gateway` is `experimental`). |
@@ -27,10 +27,10 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 
 Login accepts `--method auto|web|browser`. Auto chooses browser when
 `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an optional
-`--username`, reuses a valid keyring session, prompts for credentials on a
-terminal, and answers image CAPTCHAs with the ddddocr model first (downloaded
-once into the cache directory), prompting
-only for audio challenges, model misses, or retries after a rejection.
+`--username` and `--password-stdin`, reuses a valid local session, prompts for
+credentials on a terminal (or reads the password from stdin when
+`--password-stdin` is passed), and prompts at the terminal if CAS presents a
+CAPTCHA challenge.
 Browser requires a registered client ID and binds
 `127.0.0.1:53682/callback` for up to five minutes. If web login requires
 browser interaction, it can switch to PKCE with a configured client ID.
@@ -88,7 +88,7 @@ For `auth login --json` and `auth status --json`, `data` contains:
 | `username` | String or null |
 | `scopes` | Array of scope strings |
 | `expires_at_unix` | Unix seconds or null |
-| `storage` | `keyring` |
+| `storage` | `file` |
 
 For `auth logout --json`, `data.removed` is true if a credential was removed.
 Login uses source `ugm-id` or `web`. Status and logout use source `local`. All three
@@ -185,7 +185,7 @@ Changing an exit code requires an RFC; a command must not return 0 after a faile
 | `PERMISSION_DENIED` | The server refused the operation. | 6 |
 | `NOT_IMPLEMENTED` | The command exists but its behavior has not landed. | 1 |
 | `CONFIG` | Missing or invalid configuration. | 1 |
-| `IO` | A local file, keyring, or stdout operation failed. | 1 |
+| `IO` | A local file or stdout operation failed. | 1 |
 | `INTERNAL` | An unexpected internal failure. | 1 |
 
 Typed errors print to stderr. Auth failures include their error code in the message. A JSON error shape is not emitted yet; when added, the code remains the contract and the message is redacted.

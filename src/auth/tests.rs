@@ -117,8 +117,7 @@ fn browser_login_against_mock_provider() {
         });
 
         let pending = oidc::begin_login("mock-client", &provider_origin).unwrap();
-        let mock = Box::<keyring::mock::MockCredential>::default();
-        let store = SessionStore(keyring::Entry::new_with_credential(mock));
+        let store = SessionStore(super::store::SecretStore::temp());
         let params: HashMap<_, _> = pending
             .authorization_url()
             .query_pairs()
@@ -154,8 +153,7 @@ fn browser_login_against_mock_provider() {
 
 #[test]
 fn session_store_access_token_reports_missing_and_expired() {
-    let mock = Box::<keyring::mock::MockCredential>::default();
-    let store = SessionStore(keyring::Entry::new_with_credential(mock));
+    let store = SessionStore(super::store::SecretStore::temp());
 
     assert!(matches!(store.access_token(), Err(crate::Error::Required)));
 
@@ -166,9 +164,6 @@ fn session_store_access_token_reports_missing_and_expired() {
         "scopes": ["openid", "user.read"],
         "expires_at_unix": 1
     });
-    store
-        .0
-        .set_secret(&serde_json::to_vec(&expired).unwrap())
-        .unwrap();
+    store.0.set(&serde_json::to_vec(&expired).unwrap()).unwrap();
     assert!(matches!(store.access_token(), Err(crate::Error::Expired)));
 }
