@@ -9,14 +9,14 @@ use crate::{
     api::{
         AttendanceEntry, CheckInMethod, ExamEntry, ExamKind, GradeEntry, Meeting, MeetingStatus,
         ScheduleEntry, TranscriptCourse, attendance_show, attendance_summary, exams_list,
-        grades_list, grades_summary, schedule_week, transcript_show, vnext,
+        grades_list, grades_summary, schedule_today, schedule_week, transcript_show,
         web::{
             self, fetch_attendance, fetch_attendance_detail, fetch_exams, fetch_grade_summary,
             fetch_grades, fetch_schedule_today_for_day, fetch_schedule_week, fetch_transcript,
         },
         weekday_in_wib,
     },
-    auth::{SessionStore, store::SecretStore, web::Web},
+    auth::{store::SecretStore, web::Web},
 };
 
 fn mock_web(origin: &str, cookie: Option<&str>) -> Web {
@@ -26,21 +26,6 @@ fn mock_web(origin: &str, cookie: Option<&str>) -> Web {
         store.set(&serde_json::to_vec(&payload).unwrap()).unwrap();
     }
     Web::new(origin, origin, store).expect("mock web client should initialize")
-}
-
-fn mock_ugm_id_store(token: Option<&str>) -> SessionStore {
-    let store = SecretStore::temp();
-    if let Some(token) = token {
-        let payload = json!({
-            "access_token": token,
-            "subject": "mock-student",
-            "username": "mock-student",
-            "scopes": ["openid", "user.read"],
-            "expires_at_unix": u64::MAX
-        });
-        store.set(&serde_json::to_vec(&payload).unwrap()).unwrap();
-    }
-    SessionStore(store)
 }
 
 fn serve_web_once(
@@ -114,46 +99,6 @@ fn with_semester_token(view: &str, label: &str, token: &str) -> String {
     let redacted = format!("value=\"REDACTED=\">{label}<");
     assert!(view.contains(&redacted), "fixture lacks option {label}");
     view.replace(&redacted, &format!("value=\"{token}\">{label}<"))
-}
-
-fn serve_vnext_once(
-    expected_token: &'static str,
-    status: u16,
-    body: &'static str,
-) -> (String, thread::JoinHandle<()>) {
-    let server = Server::http(("127.0.0.1", 0)).expect("mock server should bind");
-    let origin = format!("http://{}", server.server_addr());
-    let handle = thread::spawn(move || {
-        let mut request = server.recv().expect("mock server should receive request");
-        assert_eq!(*request.method(), Method::Post);
-        assert_eq!(request.url(), "/v1/student/micro/services");
-        let auth = request
-            .headers()
-            .iter()
-            .find(|h| h.field.equiv("Authorization"))
-            .map(|h| h.value.as_str().to_owned());
-        assert_eq!(auth.as_deref(), Some(expected_token));
-        let ugmfw = request
-            .headers()
-            .iter()
-            .find(|h| h.field.equiv("UGMFWSERVICE"))
-            .map(|h| h.value.as_str().to_owned());
-        assert_eq!(ugmfw.as_deref(), Some("1"));
-        let mut req_body = String::new();
-        request.as_reader().read_to_string(&mut req_body).unwrap();
-        let json: serde_json::Value = serde_json::from_str(&req_body).unwrap();
-        assert_eq!(json["micro"], "student");
-        assert_eq!(json["service"], "get_jadwal_anda_now_student");
-
-        request
-            .respond(
-                Response::from_string(body)
-                    .with_status_code(StatusCode(status))
-                    .with_header(Header::from_bytes("Content-Type", "application/json").unwrap()),
-            )
-            .unwrap();
-    });
-    (origin, handle)
 }
 
 #[test]
@@ -373,78 +318,29 @@ fn web_adapter_maps_shape_change_and_error_statuses() {
 }
 
 #[test]
-fn vnext_adapter_parses_today_fixture_and_maps_errors() {
-    let today_json = include_str!("../../tests/fixtures/mock-vnext-schedule-today.json");
-    let (origin, handle) = serve_vnext_once("Bearer mock-official-token", 200, today_json);
-    let today = vnext::fetch_schedule_today(&origin, "mock-official-token").unwrap();
-    handle.join().unwrap();
-    assert_eq!(today.len(), 1);
-    assert_eq!(today[0].course_code, "CS101");
-
-    let (origin, handle) = serve_vnext_once(
-        "Bearer mock-token",
-        200,
-        r#"{"status": 200, "res": [{"kode_mk": "CS101"}]}"#,
-    );
-    let err = vnext::fetch_schedule_today(&origin, "mock-token").unwrap_err();
-    handle.join().unwrap();
-    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
-
-    let (origin, handle) =
-        serve_vnext_once("Bearer mock-token", 200, r#"{"status": 500, "res": []}"#);
-    let err = vnext::fetch_schedule_today(&origin, "mock-token").unwrap_err();
-    handle.join().unwrap();
-    assert!(matches!(err, Error::Upstream(_)), "got {err:?}");
-
-    let (origin, handle) = serve_vnext_once("Bearer expired-token", 401, r#"{"error":"expired"}"#);
-    let err = vnext::fetch_schedule_today(&origin, "expired-token").unwrap_err();
-    handle.join().unwrap();
-    assert!(matches!(err, Error::Expired), "got {err:?}");
-
-    let (origin, handle) = serve_vnext_once("Bearer limited-token", 403, r#"{"error":"denied"}"#);
-    let err = vnext::fetch_schedule_today(&origin, "limited-token").unwrap_err();
-    handle.join().unwrap();
-    assert!(matches!(err, Error::PermissionDenied), "got {err:?}");
-
-    let (origin, handle) = serve_vnext_once("Bearer mock-token", 429, "slow down");
-    let err = vnext::fetch_schedule_today(&origin, "mock-token").unwrap_err();
-    handle.join().unwrap();
-    assert!(matches!(err, Error::RateLimited), "got {err:?}");
-}
-
-#[test]
-fn unsupported_vnext_operations_return_not_implemented() {
+fn academic_reads_require_web_session() {
     let mut web = mock_web("http://127.0.0.1:9", None);
-    let store = mock_ugm_id_store(Some("mock-official-token"));
 
+    assert!(matches!(schedule_today(&mut web), Err(Error::Required)));
     assert!(matches!(
-        schedule_week(&mut web, &store, None),
-        Err(Error::NotImplemented(_))
+        schedule_week(&mut web, None),
+        Err(Error::Required)
+    ));
+    assert!(matches!(grades_list(&mut web, None), Err(Error::Required)));
+    assert!(matches!(
+        grades_summary(&mut web, None),
+        Err(Error::Required)
     ));
     assert!(matches!(
-        grades_list(&mut web, &store, None),
-        Err(Error::NotImplemented(_))
+        attendance_summary(&mut web, None),
+        Err(Error::Required)
     ));
     assert!(matches!(
-        attendance_summary(&mut web, &store, None),
-        Err(Error::NotImplemented(_))
+        attendance_show(&mut web, "MII212201", None),
+        Err(Error::Required)
     ));
-    assert!(matches!(
-        grades_summary(&mut web, &store, None),
-        Err(Error::NotImplemented(_))
-    ));
-    assert!(matches!(
-        attendance_show(&mut web, &store, "MII212201", None),
-        Err(Error::NotImplemented(_))
-    ));
-    assert!(matches!(
-        transcript_show(&mut web, &store),
-        Err(Error::NotImplemented(_))
-    ));
-    assert!(matches!(
-        exams_list(&mut web, &store, None),
-        Err(Error::NotImplemented(_))
-    ));
+    assert!(matches!(transcript_show(&mut web), Err(Error::Required)));
+    assert!(matches!(exams_list(&mut web, None), Err(Error::Required)));
 }
 
 #[test]

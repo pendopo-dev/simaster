@@ -16,14 +16,14 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster auth logout` | available | local | Delete the local session file. |
 | `simaster profile show` | available | web | Student profile from SIMASTER web biodata. |
 | `simaster whoami` | available | web | Basic identity (`username`, `name`, `email`) from SIMASTER web. |
-| `simaster schedule today` | available | web / vnext-gateway | Today's class schedule (`vnext-gateway` is `experimental`). |
-| `simaster schedule week` | available | web | Weekly class schedule (`NOT_IMPLEMENTED` without a web session). |
-| `simaster grades list` | available | web | Course grades (`NOT_IMPLEMENTED` without a web session). |
-| `simaster grades summary` | available | web | IPS and IPK (`NOT_IMPLEMENTED` without a web session). |
-| `simaster attendance summary` | available | web | Per-course attendance summary (`NOT_IMPLEMENTED` without a web session). |
-| `simaster attendance show <course-code>` | available | web | Per-meeting attendance for one course (`NOT_IMPLEMENTED` without a web session). |
-| `simaster transcript show` | available | web | Provisional transcript (`NOT_IMPLEMENTED` without a web session). |
-| `simaster exams list` | available | web | Midterm and final exam schedule (`NOT_IMPLEMENTED` without a web session). |
+| `simaster schedule today` | available | web | Today's class schedule. |
+| `simaster schedule week` | available | web | Weekly class schedule. |
+| `simaster grades list` | available | web | Course grades. |
+| `simaster grades summary` | available | web | IPS and IPK. |
+| `simaster attendance summary` | available | web | Per-course attendance summary. |
+| `simaster attendance show <course-code>` | available | web | Per-meeting attendance for one course. |
+| `simaster transcript show` | available | web | Provisional transcript. |
+| `simaster exams list` | available | web | Midterm and final exam schedule. |
 
 Login accepts `--method web|browser|auto` and defaults to `web`. Auto chooses
 browser when `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an
@@ -147,13 +147,9 @@ For `exams list --json`, `data` is an array of objects with `course_code`,
 without a scheduled exam are omitted. A page missing either the midterm or the
 final section fails with `UPSTREAM_CHANGED`.
 
-All read commands use the web session adapter (`meta.source = "web"`) when
-a web session cookie is stored. When only an official UGM ID access token is
-stored, `schedule today` falls back to the experimental vNext gateway adapter
-(`meta.source = "vnext-gateway"`, with a warning in `meta.warnings`), while
-every other read command returns `NOT_IMPLEMENTED` (exit 1) until its
-upstream contract is established. Missing fields, changed HTML tables,
-unknown attendance statuses, or unexpected statuses return
+All read commands use the web session adapter (`meta.source = "web"`). Without
+a stored web session they fail with `AUTH_REQUIRED` (exit 3). Missing fields,
+changed HTML tables, unknown attendance statuses, or unexpected statuses return
 `UPSTREAM_CHANGED` (exit 5).
 
 ## Exit codes

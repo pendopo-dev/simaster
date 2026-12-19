@@ -15,9 +15,8 @@ src/
 ├── profile/
 │   └── mod.rs   SIMASTER web `/akademik/data_mahasiswa/pddikti_biodata` identity and profile queries
 ├── api/
-│   ├── mod.rs   Adapter selection and domain models (`schedule`, `grades`, `attendance`, `transcript`, `exams`)
-│   ├── web.rs   SIMASTER web HTML semester selection and table parsers (`unverified`, `live-tested: yes`, manual captures in #72 and #74)
-│   └── vnext.rs SIMASTER vNext `schedule today` adapter (`experimental`, `unverified`, `live-tested: no`)
+│   ├── mod.rs   Domain models and web read entry points (`schedule`, `grades`, `attendance`, `transcript`, `exams`)
+│   └── web.rs   SIMASTER web HTML semester selection and table parsers (`unverified`, `live-tested: yes`, manual captures in #72 and #74)
 └── cli/         Argument parsing, browser and loopback, JSON and terminal output
 ```
 

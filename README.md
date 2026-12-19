@@ -68,14 +68,14 @@ client. See [Authentication](docs/AUTH.md) for setup.
 | `simaster auth logout` | available | Remove the local session file. |
 | `simaster profile show` | available | Student profile from SIMASTER web biodata. |
 | `simaster whoami` | available | Basic identity (`username`, `name`, `email`) from SIMASTER web. |
-| `simaster schedule today` | available | Today's class schedule (web adapter; experimental vNext fallback). |
-| `simaster schedule week` | available | Weekly class schedule (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster grades list` | available | Recorded course grades (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster grades summary` | available | IPS and IPK (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster attendance summary` | available | Per-course attendance summary (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster attendance show <course-code>` | available | Per-meeting attendance for one course (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster transcript show` | available | Provisional transcript (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster exams list` | available | Midterm and final exam schedule (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster schedule today` | available | Today's class schedule (web adapter). |
+| `simaster schedule week` | available | Weekly class schedule (web adapter). |
+| `simaster grades list` | available | Recorded course grades (web adapter). |
+| `simaster grades summary` | available | IPS and IPK (web adapter). |
+| `simaster attendance summary` | available | Per-course attendance summary (web adapter). |
+| `simaster attendance show <course-code>` | available | Per-meeting attendance for one course (web adapter). |
+| `simaster transcript show` | available | Provisional transcript (web adapter). |
+| `simaster exams list` | available | Midterm and final exam schedule (web adapter). |
 
 `schedule week`, `grades`, `attendance`, and `exams list` read the current
 semester by default; pass `--semester "Gasal 2024/2025"` for another one.

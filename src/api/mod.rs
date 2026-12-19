@@ -1,48 +1,18 @@
-//! Read-only academic data adapters for SIMASTER (`schedule`, `grades`,
+//! Read-only academic data adapter for SIMASTER (`schedule`, `grades`,
 //! `attendance`, `transcript`, `exams`).
 //!
-//! - `web`: SIMASTER web session HTML surface (`simaster.ugm.ac.id`), the default
-//!   path when a web session cookie is present (`unverified`). Semester-scoped
-//!   reads take an optional semester label; `None` means the current semester.
-//! - `vnext`: SIMASTER vNext student microservice gateway (`api.simaster.ugm.ac.id`),
-//!   `experimental` and `unverified` (`live-tested: no`), used only for `schedule today`
-//!   when no web session is active and an official UGM ID Bearer token is stored.
+//! Reads the SIMASTER web session HTML surface (`simaster.ugm.ac.id`,
+//! `unverified`). Semester-scoped reads take an optional semester label;
+//! `None` means the current semester.
 
-mod vnext;
 mod web;
 
 use jiff::{Timestamp, civil::Weekday, tz::Offset};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    Error,
-    auth::{SessionStore, web::Web},
-};
+use crate::{Error, auth::web::Web};
 
-const VNEXT_EXPERIMENTAL_WARNING: &str = "vnext-gateway adapter is experimental and unverified; official-token acceptance is unconfirmed";
 const WIB: Offset = Offset::constant(7);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DataSource {
-    Web,
-    VnextGateway,
-}
-
-impl DataSource {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Web => "web",
-            Self::VnextGateway => "vnext-gateway",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ReadResponse<T> {
-    pub data: T,
-    pub source: DataSource,
-    pub warnings: Vec<String>,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleEntry {
@@ -177,141 +147,47 @@ pub enum ExamKind {
     Final,
 }
 
-pub fn schedule_today(
-    web_client: &mut Web,
-    store: &SessionStore,
-) -> Result<ReadResponse<Vec<ScheduleEntry>>, Error> {
+pub fn schedule_today(web_client: &mut Web) -> Result<Vec<ScheduleEntry>, Error> {
     let day = weekday_in_wib(Timestamp::now());
-    read(
-        web_client,
-        store,
-        |client| web::fetch_schedule_today_for_day(client, day),
-        |token| vnext::fetch_schedule_today(vnext::GATEWAY, token),
-    )
+    web::fetch_schedule_today_for_day(web_client, day)
 }
 
 pub fn schedule_week(
     web_client: &mut Web,
-    store: &SessionStore,
     semester: Option<&str>,
-) -> Result<ReadResponse<Vec<ScheduleEntry>>, Error> {
-    web_only(
-        web_client,
-        store,
-        |client| web::fetch_schedule_week(client, semester),
-        "schedule week requires a web session; vnext-gateway contract is not established",
-    )
+) -> Result<Vec<ScheduleEntry>, Error> {
+    web::fetch_schedule_week(web_client, semester)
 }
 
-pub fn grades_list(
-    web_client: &mut Web,
-    store: &SessionStore,
-    semester: Option<&str>,
-) -> Result<ReadResponse<Vec<GradeEntry>>, Error> {
-    web_only(
-        web_client,
-        store,
-        |client| web::fetch_grades(client, semester),
-        "grades list requires a web session; vnext-gateway contract is not established",
-    )
+pub fn grades_list(web_client: &mut Web, semester: Option<&str>) -> Result<Vec<GradeEntry>, Error> {
+    web::fetch_grades(web_client, semester)
 }
 
-pub fn grades_summary(
-    web_client: &mut Web,
-    store: &SessionStore,
-    semester: Option<&str>,
-) -> Result<ReadResponse<GradeSummary>, Error> {
-    web_only(
-        web_client,
-        store,
-        |client| web::fetch_grade_summary(client, semester),
-        "grades summary requires a web session; vnext-gateway contract is not established",
-    )
+pub fn grades_summary(web_client: &mut Web, semester: Option<&str>) -> Result<GradeSummary, Error> {
+    web::fetch_grade_summary(web_client, semester)
 }
 
 pub fn attendance_summary(
     web_client: &mut Web,
-    store: &SessionStore,
     semester: Option<&str>,
-) -> Result<ReadResponse<Vec<AttendanceEntry>>, Error> {
-    web_only(
-        web_client,
-        store,
-        |client| web::fetch_attendance(client, semester),
-        "attendance summary requires a web session; vnext-gateway contract is not established",
-    )
+) -> Result<Vec<AttendanceEntry>, Error> {
+    web::fetch_attendance(web_client, semester)
 }
 
 pub fn attendance_show(
     web_client: &mut Web,
-    store: &SessionStore,
     course_code: &str,
     semester: Option<&str>,
-) -> Result<ReadResponse<AttendanceDetail>, Error> {
-    web_only(
-        web_client,
-        store,
-        |client| web::fetch_attendance_detail(client, course_code, semester),
-        "attendance show requires a web session; vnext-gateway contract is not established",
-    )
+) -> Result<AttendanceDetail, Error> {
+    web::fetch_attendance_detail(web_client, course_code, semester)
 }
 
-pub fn transcript_show(
-    web_client: &mut Web,
-    store: &SessionStore,
-) -> Result<ReadResponse<Transcript>, Error> {
-    web_only(
-        web_client,
-        store,
-        web::fetch_transcript,
-        "transcript show requires a web session; vnext-gateway contract is not established",
-    )
+pub fn transcript_show(web_client: &mut Web) -> Result<Transcript, Error> {
+    web::fetch_transcript(web_client)
 }
 
-pub fn exams_list(
-    web_client: &mut Web,
-    store: &SessionStore,
-    semester: Option<&str>,
-) -> Result<ReadResponse<Vec<ExamEntry>>, Error> {
-    web_only(
-        web_client,
-        store,
-        |client| web::fetch_exams(client, semester),
-        "exams list requires a web session; vnext-gateway contract is not established",
-    )
-}
-
-/// Read from the web session; with only an official token, fail as not implemented.
-fn web_only<T>(
-    web_client: &mut Web,
-    store: &SessionStore,
-    from_web: impl FnOnce(&mut Web) -> Result<T, Error>,
-    vnext_missing: &'static str,
-) -> Result<ReadResponse<T>, Error> {
-    read(web_client, store, from_web, |_| {
-        Err(Error::NotImplemented(vnext_missing))
-    })
-}
-
-fn read<T>(
-    web_client: &mut Web,
-    store: &SessionStore,
-    from_web: impl FnOnce(&mut Web) -> Result<T, Error>,
-    from_vnext: impl FnOnce(&str) -> Result<T, Error>,
-) -> Result<ReadResponse<T>, Error> {
-    if web_client.has_session()? {
-        return Ok(ReadResponse {
-            data: from_web(web_client)?,
-            source: DataSource::Web,
-            warnings: Vec::new(),
-        });
-    }
-    let token = store.access_token()?;
-    Ok(ReadResponse {
-        data: from_vnext(&token)?,
-        source: DataSource::VnextGateway,
-        warnings: vec![VNEXT_EXPERIMENTAL_WARNING.to_owned()],
-    })
+pub fn exams_list(web_client: &mut Web, semester: Option<&str>) -> Result<Vec<ExamEntry>, Error> {
+    web::fetch_exams(web_client, semester)
 }
 
 fn weekday_in_wib(now: Timestamp) -> &'static str {
