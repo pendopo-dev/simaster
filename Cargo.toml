@@ -31,7 +31,7 @@ clap = { version = "4.6.7", features = ["derive", "env", "wrap_help"] }
 clap_complete = "4.6.11"
 directories = "6.0.0"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
-jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 oauth2 = { version = "5", default-features = false, features = ["timing-resistant-secret-traits"] }
 open = "5"
 rpassword = "7"
