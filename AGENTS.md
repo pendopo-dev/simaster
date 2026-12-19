@@ -1,9 +1,9 @@
 ## Constraints
 
-- Official UGM ID OAuth 2.0/OIDC documentation is the primary auth evidence. Prior-art mobile-app analysis is secondary evidence for the vNext data adapter.
+- Sign-in uses the SIMASTER web session through UGM's CAS login. UGM documentation is primary evidence; captured browser traffic and prior art are secondary and must be labelled.
 - Read-only by default. Writes require a separate milestone and an RFC.
 - No embedded mobile client secret and no multi-user token reuse.
-- No live authenticated SIMASTER calls in PR CI. A public `/health` check and mocked discovery/token/user endpoints are the test boundary.
+- No live authenticated SIMASTER calls in PR CI. Sanitized fixtures and local mock servers are the test boundary.
 - Every endpoint claim is marked `documented by UGM` or `unverified`, and `live-tested: no` unless an authorized live test is recorded.
 - A command is not "done" until its help, JSON contract, exit codes, tests, and docs agree.
 

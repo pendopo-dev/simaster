@@ -136,6 +136,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bun test scripts
+      - run: bunx @redocly/cli@2.77.0 lint --config openapi/redocly.yaml openapi/simaster-web/openapi.yaml
       - run: bun run --cwd apps/docs check
       - run: bun run --cwd apps/docs build

@@ -11,19 +11,7 @@
       import { createApiReference } from 'https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.78.0/esm.js'
 
       createApiReference('#app', {
-        sources: [
-          {
-            title: 'SIMASTER web',
-            slug: 'web',
-            url: 'simaster-web/openapi.yaml',
-            default: true,
-          },
-          {
-            title: 'SIMASTER vNext',
-            slug: 'vnext',
-            url: 'simaster-vnext/openapi.yaml',
-          },
-        ],
+        url: 'simaster-web/openapi.yaml',
         theme: 'default',
         layout: 'modern',
       })

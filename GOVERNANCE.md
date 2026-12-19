@@ -10,9 +10,7 @@ UGM policy, and undocumented upstream limits.
 
 - A Rust CLI for students to read their own SIMASTER data.
 - A stable JSON contract and documented exit codes for automation.
-- Official UGM ID OAuth 2.0/OIDC with browser PKCE, and web session with CAS
-  fallback while registration is pending.
-- vNext as a read-only data adapter, never as an authentication path.
+- Sign-in through the SIMASTER web session and UGM's CAS login.
 
 ## Roles
 

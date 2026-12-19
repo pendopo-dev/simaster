@@ -1,4 +1,4 @@
-# Lint configuration for the OpenAPI documents under openapi/ (issue #51).
+# Lint configuration for the SIMASTER web OpenAPI document (issue #51).
 # Two upstream realities override the default rules:
 #
 # - no-path-trailing-slash: the observed portal paths really do end in `/`

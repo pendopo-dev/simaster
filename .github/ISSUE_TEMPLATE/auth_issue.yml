@@ -7,8 +7,7 @@ body:
     attributes:
       value: |
         Authentication reports are sensitive. **Never paste a password, cookie,
-        access token, refresh token, ID token, authorization code, PKCE verifier,
-        or client secret.** Use placeholders such as `<token>` and `<cookie>`.
+        CAPTCHA image, or session file.** Use placeholders such as `<cookie>`.
 
         If this is a vulnerability, use the private Security Advisory link
         instead of this form.
@@ -21,41 +20,13 @@ body:
     validations:
       required: true
   - type: dropdown
-    id: method
+    id: step
     attributes:
-      label: Authentication method
+      label: Where did sign-in stop?
       options:
-        - auto
-        - browser (UGM ID OAuth2 + PKCE)
-        - web (session)
-        - sso (CAS)
-        - cookie import (not scheduled)
-        - Other
-    validations:
-      required: true
-  - type: dropdown
-    id: client-id
-    attributes:
-      label: Is SIMASTER_CLIENT_ID configured?
-      description: Answer yes/no only. Do not paste the client ID or a client secret.
-      options:
-        - "Yes"
-        - "No"
-        - Not sure
-    validations:
-      required: true
-  - type: dropdown
-    id: pkce-step
-    attributes:
-      label: Browser PKCE step
-      description: Where did the browser flow stop?
-      options:
-        - Not applicable (web or SSO fallback)
-        - Opening the authorization URL
-        - CAS SSO or consent
-        - Loopback callback or state check
-        - Token exchange
-        - ID-token validation
+        - Entering username or password
+        - CAPTCHA
+        - After sign-in (a command says I'm not signed in)
         - Not sure
     validations:
       required: true
@@ -75,7 +46,7 @@ body:
     attributes:
       label: Command
       description: The exact command, with the username replaced by `<username>`.
-      placeholder: "simaster auth login --method web --username <username>"
+      placeholder: "simaster auth login --username <username>"
     validations:
       required: true
   - type: textarea
@@ -93,21 +64,12 @@ body:
       description: Steps with credentials and personal data removed.
     validations:
       required: true
-  - type: dropdown
-    id: storage
-    attributes:
-      label: Credential storage
-      options:
-        - OS keyring
-        - File fallback (0600)
-        - Not sure
-        - Not applicable
   - type: checkboxes
     id: redaction
     attributes:
       label: Redaction checklist
       options:
-        - label: I removed passwords, cookies, access/refresh/ID tokens, authorization codes, PKCE verifiers, and client secrets.
+        - label: I removed passwords, cookies, and session files.
           required: true
         - label: I removed names, NIU numbers, and other personal data.
           required: true

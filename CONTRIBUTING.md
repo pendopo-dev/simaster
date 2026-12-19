@@ -10,8 +10,7 @@ handling of student data. By participating, you agree to the
 - **Rust stable** (pinned in `rust-toolchain.toml`); **MSRV 1.92** for edition
   2024. CI checks the MSRV.
 - **`just`** (optional) — recipes in the `justfile`.
-- **Bun** (only for the docs site and `scripts/`) — run `bun install` at the
-  repository root.
+- **Bun** (only for the docs site) — run `bun install` at the repository root.
 - **`cargo-nextest`**, **`cargo-deny`**, **`cargo-audit`** (optional) — faster
   tests and dependency gates. CI runs the gates; run them before dependency
   changes.
@@ -86,31 +85,28 @@ first and the implementation second, and do not add a `test:` commit after a
 - **Integration tests** live in `tests/` and use `assert_cmd` and `predicates`.
 - **Fixtures** live under `tests/fixtures/` and must be sanitized: no real
   names, NIU numbers, cookies, tokens, or passwords.
-- **HTTP tests** use `wiremock` or another local mock. Auth tests mock discovery,
-  the token endpoint, JWKS, and user endpoints. PR CI must never contact
-  `simaster.ugm.ac.id`, `sso.ugm.ac.id`, `oauth.simaster.ugm.ac.id`, or
-  `api.simaster.ugm.ac.id`.
+- **HTTP tests** use a local mock server (`tiny_http`) and sanitized fixtures.
+  PR CI must never contact `simaster.ugm.ac.id` or `sso.ugm.ac.id`.
 - **Canary tests** are scheduled jobs that may use a maintainer's own account.
   They are not PR checks and fail loudly with `UPSTREAM_CHANGED` on drift.
 
 Every new command, flag, exit-code path, and JSON field needs a test. Prefer
 behavior assertions over implementation details. If a test needs a live server,
 use a sanitized fixture and mark the behavior `unverified`. Authentication
-changes need an independent security review covering PKCE, `state`, `nonce`,
-loopback binding, ID-token validation, storage, redaction, and logout limits.
+changes need an independent security review covering the CAS login, CAPTCHA
+handling, session storage, redaction, and logout.
 
 ## Endpoint changes
 
 An endpoint addition or change needs a sanitized fixture, a contract test that
 does not contact production, and provenance: where the evidence came from and
-the date observed. Official UGM ID OpenAPI/Swagger, OIDC discovery, and portal
-documentation are primary; prior-art static analysis is secondary and must be
-labelled. Record a stability value (`unverified`, `experimental`, `stable`, or
+the date observed. UGM documentation is primary; captured browser traffic
+and prior art are secondary and must be labelled. Record a stability value (`unverified`, `experimental`, `stable`, or
 `blocked`) and what would change it.
 
 Record the evidence in the relevant GitHub issue. Never include the mobile app's
-client ID, embedded secret, tokens, cookies, authorization codes, PKCE
-verifiers, the custom-scheme redirect as a usable credential, or real student
+client ID, embedded secret, tokens, cookies, authorization codes, the
+custom-scheme redirect as a usable credential, or real student
 data. A write endpoint needs an RFC, two approvals, a dry-run path, and an
 explicit opt-in flag.
 

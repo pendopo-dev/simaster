@@ -17,9 +17,8 @@ doc:
 
 check: fmt-check clippy test doc site
 
-# Bun tests for scripts/, then typecheck and build the docs site.
-site:
-    bun test scripts
+# Lint the OpenAPI spec, then typecheck and build the docs site.
+site: api-lint
     bun run --cwd apps/docs check
     bun run --cwd apps/docs build
 
@@ -32,10 +31,9 @@ deny:
 audit:
     cargo audit
 
-# Lint the multi-file OpenAPI documents (issue #51). Requires Node on PATH;
-# the CLI is fetched on demand, nothing is installed into the repo.
+# Lint the SIMASTER web OpenAPI document (issue #51).
 api-lint:
-    npx --yes @redocly/cli@2.77.0 lint openapi/simaster-web/openapi.yaml openapi/simaster-vnext/openapi.yaml
+    bunx @redocly/cli@2.77.0 lint --config openapi/redocly.yaml openapi/simaster-web/openapi.yaml
 
 docs-dev:
     bun run --cwd apps/docs dev

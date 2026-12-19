@@ -69,15 +69,7 @@ bun install
 just docs-dev
 ```
 
-The OpenAPI files live in `openapi/`. Regenerate the vNext catalog from a
-Postman collection and check it for drift:
-
-```bash
-bun scripts/sync-spec.ts path/to/SIMASTER.postman_collection.json
-bun scripts/sync-spec.ts --check path/to/SIMASTER.postman_collection.json
-bun test scripts
-just api-lint
-```
+The SIMASTER web API spec lives in `openapi/`. Lint it with `just api-lint`.
 
 ## Contributing
 
@@ -115,19 +107,7 @@ protecting your own data.
 
 ## Acknowledgements
 
-The official UGM ID OAuth 2.0/OIDC documentation is the primary source for the
-authentication design:
-
-- [UGM ID Swagger UI](https://oauth.simaster.ugm.ac.id/docs)
-- [UGM ID OpenAPI 3.1 specification](https://oauth.simaster.ugm.ac.id/openapi.json)
-- [UGM ID OIDC discovery](https://oauth.simaster.ugm.ac.id/.well-known/openid-configuration)
-- [UGM ID public health check](https://oauth.simaster.ugm.ac.id/health)
-
-Prior-art static analysis of the official mobile app, especially
-[`gafnaa/vnext-reveng`](https://github.com/gafnaa/vnext-reveng), is secondary
-evidence for the vNext **data adapter**, not for authentication. Community KKN
-automation work informed the web-session and CAS fallback design. Official UGM
-ID behavior is `documented by UGM` and `live-tested: no` except the public
-health check; prior-art endpoint claims are `unverified`. Static analysis is
-evidence of client code, not server behavior. The mobile app's client ID,
-embedded secret, tokens, cookies, and custom-scheme redirect are not included.
+Community KKN automation work informed the web-session and CAS sign-in design.
+Endpoint claims are `unverified` unless UGM documents them. The mobile app's
+client ID, embedded secret, tokens, cookies, and custom-scheme redirect are not
+included.

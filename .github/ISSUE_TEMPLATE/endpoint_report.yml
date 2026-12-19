@@ -18,11 +18,8 @@ body:
     attributes:
       label: Surface
       options:
-        - UGM ID OAuth2/OIDC
-        - UGM ID resource API
-        - Web session
-        - vNext gateway
-        - Legacy presensi
+        - SIMASTER web (simaster.ugm.ac.id)
+        - UGM SSO (sso.ugm.ac.id)
         - Other
     validations:
       required: true
@@ -41,15 +38,9 @@ body:
     attributes:
       label: Path
       description: Host and path only; omit query values and identifiers.
-      placeholder: "https://api.simaster.ugm.ac.id/v1/student/micro/services"
+      placeholder: "https://simaster.ugm.ac.id/akademik/mhs_jadwal_kuliah/view"
     validations:
       required: true
-  - type: input
-    id: service
-    attributes:
-      label: Service label or operation
-      description: For a gateway call, the `service` value. Do not include a real identifier.
-      placeholder: "get_student_profil_by_niu"
   - type: textarea
     id: observation
     attributes:
