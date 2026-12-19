@@ -8,12 +8,8 @@ pub mod profile;
 /// Typed errors returned by SIMASTER library operations.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error(
-        "AUTH_FAILED: browser interaction is required. Use --method browser with a registered public client"
-    )]
+    #[error("AUTH_FAILED: browser interaction or MFA is required by CAS")]
     BrowserRequired,
-    #[error("CONFIG: set SIMASTER_CLIENT_ID to a registered UGM ID public client ID")]
-    ClientId,
     #[error("AUTH_REQUIRED: not signed in; run `simaster auth login`")]
     Required,
     #[error("AUTH_EXPIRED: session expired; run `simaster auth login`")]

@@ -13,9 +13,6 @@ pub enum Error {
 
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-
-    #[error("{0}")]
-    Other(String),
 }
 
 impl Error {
