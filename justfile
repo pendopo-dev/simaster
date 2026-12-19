@@ -33,7 +33,10 @@ audit:
 
 # Lint the SIMASTER web OpenAPI document (issue #51).
 api-lint:
-    bunx @redocly/cli@2.77.0 lint --config openapi/redocly.yaml openapi/simaster-web/openapi.yaml
+    bun run api-lint
+
+jscpd:
+    bun run jscpd
 
 docs-dev:
     bun run --cwd apps/docs dev

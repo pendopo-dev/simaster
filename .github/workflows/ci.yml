@@ -33,15 +33,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Reject planning artifacts
-        run: |
-          if git ls-files | grep -Eq '^(docs/plans/|docs/ROADMAP\.md$|WORKER-REPORT\.md$)'; then
-            echo "::error::Planning artifacts must not be committed"
-            exit 1
-          fi
       - name: Reject docs outside the docs site
         run: |
-          docs=$(git ls-files '*.md' '*.mdx' | grep -Ev '^(apps/docs/content/docs/|docs/agents/|\.github/|apps/docs/AGENTS\.md$|[^/]+\.md$)' || true)
+          docs=$(git ls-files '*.md' '*.mdx' | grep -Ev '^(apps/docs/content/docs/|docs/agents/|\.github/|apps/docs/AGENTS\.md$|(README|AGENTS|CONTRIBUTING|SECURITY|GOVERNANCE|CODE_OF_CONDUCT|GLOSSARY)\.md$)' || true)
           if [ -n "$docs" ]; then
             echo "::error::Docs belong in apps/docs/content/docs or a GitHub issue:"
             echo "$docs"
@@ -116,7 +110,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: npx --yes jscpd@5.4.3 --format rust --min-tokens 70 --ignore "**/tests.rs,**/tests/**" --exit-code 1 crates/cli/src
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run jscpd
 
   docs:
     name: docs
@@ -136,6 +132,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: bunx @redocly/cli@2.77.0 lint --config openapi/redocly.yaml openapi/simaster-web/openapi.yaml
+      - run: bun run api-lint
       - run: bun run --cwd apps/docs check
       - run: bun run --cwd apps/docs build
