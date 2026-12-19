@@ -6,7 +6,6 @@ mod output;
 use std::process::ExitCode;
 
 use clap::Parser;
-use simaster_cli::auth;
 use tracing_subscriber::{EnvFilter, filter::filter_fn, prelude::*};
 
 use crate::cli::Cli;

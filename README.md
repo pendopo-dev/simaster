@@ -5,9 +5,9 @@ agent-friendly. Built for students who prefer the shell, scripts, and AI agents
 over a web UI.
 
 **Status: pre-alpha.** There is no released binary yet. Offline diagnostics,
-shell completions, web login (default), browser authentication, identity/profile
-(`whoami`, `profile show`), and read-only academic data commands (`schedule`,
-`grades`, `attendance`, `transcript`, `exams`) are available.
+shell completions, web login, identity/profile (`whoami`, `profile show`), and
+read-only academic data commands (`schedule`, `grades`, `attendance`,
+`transcript`, `exams`) are available.
 
 [![CI](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml/badge.svg)](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
@@ -53,8 +53,7 @@ simaster --help
 simaster --version
 ```
 
-`doctor` runs offline. Browser login requires a DTI-registered UGM ID public
-client. See [Authentication](docs/AUTH.md) for setup.
+`doctor` runs offline. See [Authentication](docs/AUTH.md) for login details.
 
 ## Commands
 
@@ -63,8 +62,8 @@ client. See [Authentication](docs/AUTH.md) for setup.
 | `simaster doctor` | available | Offline environment and config checks. |
 | `simaster doctor --json` | available | Stable envelope, `schema_version: 1`. |
 | `simaster completions <shell>` | available | `bash`, `zsh`, `fish`, `powershell`, `elvish`. |
-| `simaster auth login` | available | Web login (default) or browser PKCE (`--method browser`) with a registered UGM ID client. |
-| `simaster auth status` | available | Local session metadata and expiry. |
+| `simaster auth login` | available | SIMASTER web login (reuses local session, prompts, or `--password-stdin`). |
+| `simaster auth status` | available | Local session metadata. |
 | `simaster auth logout` | available | Remove the local session file. |
 | `simaster profile show` | available | Student profile from SIMASTER web biodata. |
 | `simaster whoami` | available | Basic identity (`username`, `name`, `email`) from SIMASTER web. |
@@ -91,9 +90,8 @@ simaster auth logout
 Web login reuses a valid local session or prompts for credentials (or reads
 the password from stdin with `--username <user> --password-stdin`). If CAS
 presents a CAPTCHA, it is saved to a temp file, opened in a local viewer, and
-answered at the terminal prompt. Browser PKCE is available
-with a registered UGM ID public client. See [Authentication](docs/AUTH.md)
-for setup and verification status.
+answered at the terminal prompt. See [Authentication](docs/AUTH.md) for details
+and verification status.
 
 ## Agentic usage
 
