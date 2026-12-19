@@ -34,7 +34,7 @@ pub struct Cli {
 pub enum Command {
     /// Authenticate with SIMASTER.
     Auth(auth::Auth),
-    /// Show the authenticated user's basic identity via UGM ID.
+    /// Show the authenticated user's basic identity.
     #[command(after_help = READ_EXIT_CODES)]
     Whoami,
     /// Inspect your SIMASTER profile.

@@ -33,8 +33,8 @@ enum AuthCommand {
         Exit codes: 1 configuration or local IO, 3 authentication, 4 network, 5 upstream response."
     )]
     Login {
-        /// Auto uses browser PKCE if configured, web login otherwise.
-        #[arg(long, value_enum, default_value = "auto")]
+        /// Login method. Defaults to web; pass browser for UGM ID PKCE.
+        #[arg(long, value_enum, default_value = "web")]
         method: LoginMethod,
         /// UGM username for web login. Omit to reuse the cached account or be prompted.
         #[arg(long)]

@@ -22,8 +22,8 @@ challenge; the portal allows up to five challenges per login.
 
 If CAS requires browser interaction, the CLI can switch to browser PKCE when
 `SIMASTER_CLIENT_ID` is configured. That handoff requires a registered public
-client. `--method auto` selects web when the client ID is absent and browser
-PKCE when it is configured.
+client. `simaster auth login` defaults to `--method web`; `--method auto`
+selects web when the client ID is absent and browser PKCE when it is configured.
 
 The web route evidence is in the [SIMASTER web OpenAPI reference](openapi/simaster-web/openapi.yaml).
 Web login and session reuse are **unverified** against live UGM for this
