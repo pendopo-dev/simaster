@@ -14,7 +14,7 @@ review surface small; module boundaries still separate the targets.
 
 ## Decision
 
-Use one package, `simaster-cli`, with:
+Use one package, `simaster`, with:
 
 - a binary target named `simaster` at `src/main.rs`;
 - a library target at `src/lib.rs` with the reusable core;

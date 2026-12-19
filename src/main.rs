@@ -1,5 +1,4 @@
 mod cli;
-mod config;
 mod error;
 mod output;
 
@@ -40,10 +39,10 @@ fn main() -> ExitCode {
                 };
                 match serde_json::to_string_pretty(&envelope) {
                     Ok(rendered) => eprintln!("{rendered}"),
-                    Err(_) => eprintln!("error: {error}"),
+                    Err(_) => eprintln!("error: {}: {}", error.code(), error.message()),
                 }
             } else {
-                eprintln!("error: {error}");
+                eprintln!("error: {}: {}", error.code(), error.message());
             }
             error.exit_code()
         }
@@ -59,10 +58,7 @@ fn init_tracing(verbose: bool) {
         .with_writer(std::io::stderr)
         .with_target(false)
         .with_filter(filter_fn(|metadata| {
-            matches!(
-                metadata.target().split("::").next(),
-                Some("simaster" | "simaster_cli")
-            )
+            metadata.target().split("::").next() == Some("simaster")
         }));
     tracing_subscriber::registry()
         .with(filter)

@@ -2,9 +2,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Args;
 use serde::Serialize;
-use simaster_cli::auth::web::Web;
+use simaster::auth::web::Web;
 
-use crate::config;
 use crate::error::Error;
 use crate::output;
 
@@ -49,7 +48,7 @@ struct Meta {
 
 /// Run offline diagnostics and print either human-readable text or JSON.
 pub fn run(json: bool) -> Result<(), Error> {
-    let config_dir = config::config_dir().map(|path| path.display().to_string());
+    let config_dir = simaster::config_dir().map(|path| path.display().to_string());
     let config_dir_display = config_dir.as_deref().unwrap_or("unavailable");
     let (auth, auth_check) = check_local_auth();
 

@@ -127,6 +127,20 @@ impl Web {
         Self::new(PORTAL, CAS, store)
     }
 
+    /// Construct a `Web` client backed by an in-memory session cookie, without
+    /// reading or writing local session files on disk.
+    pub fn with_cookie(
+        username: impl Into<String>,
+        cookie: impl Into<String>,
+    ) -> Result<Self, Error> {
+        let session = Session {
+            username: username.into(),
+            cookie: cookie.into(),
+        };
+        let bytes = serde_json::to_vec(&session).map_err(|_| Error::Storage)?;
+        Self::new(PORTAL, CAS, SecretStore::memory(bytes))
+    }
+
     pub(crate) fn new(portal: &str, cas: &str, store: SecretStore) -> Result<Self, Error> {
         Ok(Self {
             http: crate::http_client(),

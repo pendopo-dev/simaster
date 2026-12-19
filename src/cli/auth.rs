@@ -2,7 +2,7 @@ use std::io::{self, IsTerminal, Write};
 
 use clap::{Args, Subcommand};
 use serde::Serialize;
-use simaster_cli::{
+use simaster::{
     Error as CoreError,
     auth::web::{Challenge, Web},
 };

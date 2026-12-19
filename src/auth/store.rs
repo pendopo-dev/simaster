@@ -1,75 +1,93 @@
-//! Local `0600` file storage for session credentials.
+//! Local `0600` file and in-memory storage for session credentials.
 
 use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::Mutex,
 };
 
-use directories::ProjectDirs;
 use tempfile::NamedTempFile;
 
 use crate::Error;
 
-/// User-private (`0600`) session file under the platform config directory.
-pub(crate) struct SecretStore {
-    path: PathBuf,
-    #[cfg(test)]
-    _temp: Option<tempfile::TempDir>,
+/// Session credential store backed either by a user-private (`0600`) file or
+/// an in-memory buffer for programmatic callers.
+pub(crate) struct SecretStore(Backend);
+
+enum Backend {
+    File {
+        path: PathBuf,
+        #[cfg(test)]
+        _temp: Option<tempfile::TempDir>,
+    },
+    Memory(Mutex<Option<Vec<u8>>>),
 }
 
 impl SecretStore {
     pub(crate) fn open(account: &str) -> Result<Self, Error> {
-        let path = ProjectDirs::from("id", "ugm", "simaster")
-            .map(|dirs| {
-                dirs.config_dir()
-                    .join("sessions")
-                    .join(format!("{account}.json"))
-            })
+        let path = crate::config_dir()
+            .map(|dir| dir.join("sessions").join(format!("{account}.json")))
             .ok_or(Error::Storage)?;
-        Ok(Self {
+        Ok(Self(Backend::File {
             path,
             #[cfg(test)]
             _temp: None,
-        })
+        }))
+    }
+
+    pub(crate) fn memory(initial: Vec<u8>) -> Self {
+        Self(Backend::Memory(Mutex::new(Some(initial))))
     }
 
     #[cfg(test)]
     pub(crate) fn temp() -> Self {
         let dir = tempfile::tempdir().expect("tempdir should be created");
         let path = dir.path().join("sessions").join("test.json");
-        Self {
+        Self(Backend::File {
             path,
             _temp: Some(dir),
-        }
+        })
     }
 
     pub(crate) fn get(&self) -> Result<Option<Vec<u8>>, Error> {
-        match fs::read(&self.path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(err) => {
-                tracing::debug!("failed to read session file ({err})");
-                Err(Error::Storage)
-            }
+        match &self.0 {
+            Backend::File { path, .. } => match fs::read(path) {
+                Ok(bytes) => Ok(Some(bytes)),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
+                Err(err) => {
+                    tracing::debug!("failed to read session file ({err})");
+                    Err(Error::Storage)
+                }
+            },
+            Backend::Memory(slot) => Ok(slot.lock().map_err(|_| Error::Storage)?.clone()),
         }
     }
 
     pub(crate) fn set(&self, secret: &[u8]) -> Result<(), Error> {
-        write_private_file(&self.path, secret).map_err(|err| {
-            tracing::debug!("failed to write session file ({err})");
-            Error::Storage
-        })
+        match &self.0 {
+            Backend::File { path, .. } => write_private_file(path, secret).map_err(|err| {
+                tracing::debug!("failed to write session file ({err})");
+                Error::Storage
+            }),
+            Backend::Memory(slot) => {
+                *slot.lock().map_err(|_| Error::Storage)? = Some(secret.to_vec());
+                Ok(())
+            }
+        }
     }
 
     pub(crate) fn delete(&self) -> Result<bool, Error> {
-        match fs::remove_file(&self.path) {
-            Ok(()) => Ok(true),
-            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
-            Err(err) => {
-                tracing::debug!("failed to delete session file ({err})");
-                Err(Error::Storage)
-            }
+        match &self.0 {
+            Backend::File { path, .. } => match fs::remove_file(path) {
+                Ok(()) => Ok(true),
+                Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(false),
+                Err(err) => {
+                    tracing::debug!("failed to delete session file ({err})");
+                    Err(Error::Storage)
+                }
+            },
+            Backend::Memory(slot) => Ok(slot.lock().map_err(|_| Error::Storage)?.take().is_some()),
         }
     }
 }
@@ -118,24 +136,40 @@ mod tests {
 
         assert_eq!(store.get().unwrap(), None);
         store.set(b"secret-payload").unwrap();
-        assert!(store.path.exists());
+        assert_eq!(
+            store.get().unwrap().as_deref(),
+            Some(&b"secret-payload"[..])
+        );
 
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let file_mode = fs::metadata(&store.path).unwrap().permissions().mode() & 0o777;
-            let dir_mode = fs::metadata(store.path.parent().unwrap())
+            let Backend::File { path, .. } = &store.0 else {
+                unreachable!();
+            };
+            let mode = fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+            let dir_mode = fs::metadata(path.parent().unwrap())
                 .unwrap()
                 .permissions()
                 .mode()
                 & 0o777;
-            assert_eq!(file_mode, 0o600);
             assert_eq!(dir_mode, 0o700);
         }
 
-        assert_eq!(store.get().unwrap(), Some(b"secret-payload".to_vec()));
         assert!(store.delete().unwrap());
-        assert!(!store.path.exists());
+        assert_eq!(store.get().unwrap(), None);
+        assert!(!store.delete().unwrap());
+    }
+
+    #[test]
+    fn memory_store_reads_updates_and_deletes_without_disk_io() {
+        let store = SecretStore::memory(b"initial".to_vec());
+        assert_eq!(store.get().unwrap().as_deref(), Some(&b"initial"[..]));
+        store.set(b"updated").unwrap();
+        assert_eq!(store.get().unwrap().as_deref(), Some(&b"updated"[..]));
+        assert!(store.delete().unwrap());
+        assert_eq!(store.get().unwrap(), None);
         assert!(!store.delete().unwrap());
     }
 }
