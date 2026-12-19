@@ -25,13 +25,19 @@ and read-only academic data commands (`schedule`, `grades`, `attendance`,
 
 ## Install
 
-No release has been published. Build from source:
+Prebuilt binaries for Linux, macOS, and Windows are attached to tagged
+[GitHub Releases](https://github.com/pendopo-dev/simaster/releases) (with
+`SHA256SUMS.txt` and `cargo-binstall` metadata):
+
+```bash
+cargo binstall --git https://github.com/pendopo-dev/simaster
+```
+
+Or build from source (requires Rust 1.92+, edition 2024):
 
 ```bash
 cargo install --git https://github.com/pendopo-dev/simaster
 ```
-
-Rust 1.92 or newer is required. The crate uses edition 2024.
 
 ## Quickstart
 

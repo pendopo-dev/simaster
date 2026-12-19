@@ -49,3 +49,15 @@ url = "2"
 [dev-dependencies]
 assert_cmd = "2.2.2"
 predicates = "3.1.4"
+
+[profile.release]
+strip = true
+lto = "thin"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/simaster-v{ version }-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
