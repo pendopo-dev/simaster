@@ -11,7 +11,7 @@ read-only academic data commands (`schedule`, `grades`, `attendance`,
 
 [![CI](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml/badge.svg)](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
-[![MSRV](https://img.shields.io/badge/MSRV-1.92-blue.svg)](Cargo.toml)
+[![MSRV](https://img.shields.io/badge/MSRV-1.92-blue.svg)](crates/cli/Cargo.toml)
 
 ## Why
 
@@ -53,97 +53,25 @@ simaster --help
 simaster --version
 ```
 
-`doctor` runs offline. See [Authentication](docs/AUTH.md) for login details.
-
-## Commands
-
-| Command | Status | Notes |
-|---|---|---|
-| `simaster doctor` | available | Offline environment and config checks. |
-| `simaster doctor --json` | available | Stable envelope, `schema_version: 1`. |
-| `simaster completions <shell>` | available | `bash`, `zsh`, `fish`, `powershell`, `elvish`. |
-| `simaster auth login` | available | SIMASTER web login (reuses local session, prompts, or `--password-stdin`). |
-| `simaster auth status` | available | Local session metadata. |
-| `simaster auth logout` | available | Remove the local session file. |
-| `simaster profile show` | available | Student profile from SIMASTER web biodata. |
-| `simaster whoami` | available | Basic identity (`username`, `name`, `email`) from SIMASTER web. |
-| `simaster schedule today` | available | Today's class schedule (web adapter). |
-| `simaster schedule week` | available | Weekly class schedule (web adapter). |
-| `simaster grades list` | available | Recorded course grades (web adapter). |
-| `simaster grades summary` | available | IPS and IPK (web adapter). |
-| `simaster attendance summary` | available | Per-course attendance summary (web adapter). |
-| `simaster attendance show <course-code>` | available | Per-meeting attendance for one course (web adapter). |
-| `simaster transcript show` | available | Provisional transcript (web adapter). |
-| `simaster exams list` | available | Midterm and final exam schedule (web adapter). |
-
-`schedule week`, `grades`, `attendance`, and `exams list` read the current
-semester by default; pass `--semester "Gasal 2024/2025"` for another one.
-
-## Authentication
-
-```bash
-simaster auth login
-simaster auth status --json
-simaster auth logout
-```
-
-Web login reuses a valid local session or prompts for credentials (or reads
-the password from stdin with `--username <user> --password-stdin`). If CAS
-presents a CAPTCHA, it is saved to a temp file, opened in a local viewer, and
-answered at the terminal prompt. See [Authentication](docs/AUTH.md) for details
-and verification status.
-
-## Agentic usage
-
-- Add `--json` to get machine-readable output. The envelope is versioned with
-  `schema_version`; see [`docs/CLI-CONTRACT.md`](docs/CLI-CONTRACT.md).
-- Diagnostics go to stderr; structured output goes to stdout.
-- Login uses exit codes 3 for authentication, 4 for network or rate limit, and
-  5 for unexpected upstream responses. See [the CLI contract](docs/CLI-CONTRACT.md).
-- The CLI is read-only. Write commands and a read-only `api` escape hatch are
-  tracked in [GitHub Issues](https://github.com/pendopo-dev/simaster/issues).
-- Browser login is interactive; `--json` does not remove the browser step.
-- Set `NO_COLOR=1` for stable terminal output. `RUST_LOG` controls stderr
-  logging.
+`doctor` runs offline. Sign in with `simaster auth login`, then try
+`simaster schedule today`.
 
 ## Documentation
 
-| Document | Purpose |
-|---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, module map, current command flow, error model, testing. |
-| [`docs/AUTH.md`](docs/AUTH.md) | Authentication methods, flows, endpoints, storage, threat model. |
-| [`docs/SIMASTER-VNEXT-API.md`](docs/SIMASTER-VNEXT-API.md) | OpenAPI reference for APK-derived vNext and related API routes. |
-| [`docs/CLI-CONTRACT.md`](docs/CLI-CONTRACT.md) | Command grammar, flags, JSON envelope, exit codes, env vars. |
-| [`docs/adr/0001-single-crate.md`](docs/adr/0001-single-crate.md) | Why the project uses one crate. |
-| [`docs/adr/0002-auth-strategy.md`](docs/adr/0002-auth-strategy.md) | Why UGM ID PKCE is primary and web remains the fallback. |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Setup, tests, branches, commits, review, release. |
-| [`GOVERNANCE.md`](GOVERNANCE.md) | Roles, consensus, RFCs, maintainer lifecycle. |
-| [`SECURITY.md`](SECURITY.md) | Reporting, scope, credential rules, disclosure. |
-| [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant 2.1. |
+Read the docs at <https://pendopo-dev.github.io/simaster/docs>. They cover
+sign-in, every command, JSON output, and exit codes. The same site hosts the
+[SIMASTER API reference](https://pendopo-dev.github.io/simaster/openapi/).
 
-Task state lives in [GitHub Issues](https://github.com/pendopo-dev/simaster/issues).
-
-### Browse and update the API docs
-
-From the repository root, serve the documentation directory locally:
+Run the site locally with [Bun](https://bun.sh):
 
 ```bash
-python3 -m http.server 8765 --directory docs
+bun install
+just docs-dev
 ```
 
-Open <http://localhost:8765/api/> for the interactive Scalar reference. The
-viewer loads its UI from a CDN and reads the web and vNext OpenAPI files from
-`docs/openapi/`.
-
-Regenerate the vNext catalog from a Postman collection and check for drift with
-the same collection:
-
-```bash
-bun scripts/sync-spec.ts path/to/SIMASTER.postman_collection.json
-bun scripts/sync-spec.ts --check path/to/SIMASTER.postman_collection.json
-bun test scripts/sync-spec.test.ts
-just api-lint
-```
+The SIMASTER web API spec lives in `openapi/`. Lint it with `just api-lint`.
+Format non-Rust files with `bun fmt`; `just site` also runs `bun lint` and
+`bun check` on the docs site.
 
 ## Contributing
 
@@ -181,19 +109,7 @@ protecting your own data.
 
 ## Acknowledgements
 
-The official UGM ID OAuth 2.0/OIDC documentation is the primary source for the
-authentication design:
-
-- [UGM ID Swagger UI](https://oauth.simaster.ugm.ac.id/docs)
-- [UGM ID OpenAPI 3.1 specification](https://oauth.simaster.ugm.ac.id/openapi.json)
-- [UGM ID OIDC discovery](https://oauth.simaster.ugm.ac.id/.well-known/openid-configuration)
-- [UGM ID public health check](https://oauth.simaster.ugm.ac.id/health)
-
-Prior-art static analysis of the official mobile app, especially
-[`gafnaa/vnext-reveng`](https://github.com/gafnaa/vnext-reveng), is secondary
-evidence for the vNext **data adapter**, not for authentication. Community KKN
-automation work informed the web-session and CAS fallback design. Official UGM
-ID behavior is `documented by UGM` and `live-tested: no` except the public
-health check; prior-art endpoint claims are `unverified`. Static analysis is
-evidence of client code, not server behavior. The mobile app's client ID,
-embedded secret, tokens, cookies, and custom-scheme redirect are not included.
+Community KKN automation work informed the web-session and CAS sign-in design.
+Endpoint claims are `unverified` unless UGM documents them. The mobile app's
+client ID, embedded secret, tokens, cookies, and custom-scheme redirect are not
+included.

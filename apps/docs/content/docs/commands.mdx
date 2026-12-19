@@ -1,0 +1,69 @@
+---
+title: Commands
+description: Every simaster command and its options.
+---
+
+Commands follow a `simaster <noun> <verb>` pattern, like `simaster grades list`.
+
+## Commands
+
+| Command                                  | Description                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------- |
+| `simaster auth login`                    | Sign in. See [Authentication](./authentication.mdx).                |
+| `simaster auth status`                   | Show who is signed in.                                              |
+| `simaster auth logout`                   | Delete the local session.                                           |
+| `simaster whoami`                        | Show your username, name, and email.                                |
+| `simaster profile show`                  | Show your student profile.                                          |
+| `simaster schedule today`                | Show today's classes.                                               |
+| `simaster schedule week`                 | Show the weekly class schedule.                                     |
+| `simaster grades list`                   | List your course grades.                                            |
+| `simaster grades summary`                | Show your semester (IPS) and cumulative (IPK) grade point averages. |
+| `simaster attendance summary`            | Show attendance for each course.                                    |
+| `simaster attendance show <course-code>` | Show attendance for each meeting of one course.                     |
+| `simaster transcript show`               | Show your provisional transcript across all semesters.              |
+| `simaster exams list`                    | List your midterm (UTS) and final (UAS) exams.                      |
+| `simaster doctor`                        | Check your local setup and sign-in without going online.            |
+| `simaster completions <shell>`           | Print a shell completion script.                                    |
+
+## Global options
+
+These work with every command.
+
+| Option            | Description                                                          |
+| ----------------- | -------------------------------------------------------------------- |
+| `--json`          | Print JSON instead of a table. See [JSON output](./json-output.mdx). |
+| `--verbose`       | Print debug logs to stderr.                                          |
+| `-h`, `--help`    | Show help for a command.                                             |
+| `-V`, `--version` | Print the version.                                                   |
+
+## Choosing a semester
+
+`schedule week`, `grades list`, `grades summary`, `attendance summary`, `attendance show`, and `exams list` read the current semester. Pass `--semester` to read another one:
+
+```bash title="Terminal"
+simaster grades list --semester "Gasal 2024/2025"
+```
+
+The label is matched the way SIMASTER shows it. Case and extra spaces don't matter, and the leading word `Semester` is optional. If the label doesn't match, simaster lists the semesters you can choose from.
+
+<Callout title="Good to know">
+  `schedule today` always reads the current semester. `transcript show` covers
+  every semester, so neither accepts `--semester`.
+</Callout>
+
+## Examples
+
+### Attendance for one course
+
+```bash title="Terminal"
+simaster attendance summary
+simaster attendance show MII212501
+```
+
+Use the course code from `attendance summary`. A course with no recorded meetings returns a `NOT_FOUND` error.
+
+### Courses without a grade yet
+
+```bash title="Terminal"
+simaster grades list --json | jq -r '.data[] | select(.grade == null) | .course_name'
+```

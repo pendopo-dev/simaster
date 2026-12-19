@@ -47,7 +47,7 @@ Remove credentials, tokens, cookies, names, NIU numbers, and personal data.
 - [ ] No passwords, cookies, tokens, client secrets, or authorization codes.
 - [ ] No real student names, NIU numbers, grades, schedules, or attendance data.
 - [ ] The official mobile app's client ID and embedded secret are not included.
-- [ ] Endpoint changes update `docs/AUTH.md` or the relevant issue with provenance and stability.
+- [ ] Endpoint changes update the relevant issue with provenance and stability.
 - [ ] A breaking change is labelled `breaking-change` and has an RFC.
 - [ ] Required CI checks are green.
 - [ ] One approval is requested; auth, security, release, and breaking changes

@@ -1,0 +1,23 @@
+get:
+  operationId: mhsJadwalUjianView
+  tags: [akademik]
+  summary: Exam schedule page.
+  description: |
+    Current-semester midterm and final exams; backs `exams list`. A `#sesiId`
+    select lists semesters (selected = current). Two blocks follow, each a
+    heading (`Jadwal Ujian Tengah Semester`, then `Jadwal Ujian Akhir
+    Semester`) and a table with columns No, Kode, Mata Kuliah, SKS, Kelas,
+    Tanggal (`2 Oktober 2024`), Jam (`07:30-09:30`), Ruang, and No Kursi.
+    Courses without an exam have empty Tanggal, Jam, Ruang, and No Kursi.
+  x-provenance: "Manual capture from a maintainer session 2026-12-14, issue #74; redacted fixture tests/fixtures/mock-web-exams.html"
+  x-status: unverified
+  x-live-tested: true
+  responses:
+    "200":
+      description: Page (HTML).
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

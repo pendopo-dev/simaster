@@ -1,0 +1,21 @@
+get:
+  operationId: mhsKrsView
+  tags: [akademik]
+  summary: Study plan (KRS) page.
+  description: |
+    The study plan (KRS): enrolled courses with class, lecturer, and approval
+    status. It has no day, time, or room; the schedule lives at
+    `/akademik/mhs_jadwal_kuliah/view`. Empty tables render a single
+    `colspan` row, "Mohon maaf, data tidak ditemukan.".
+  x-provenance: "HAR captures 2026-11-11, recorded in issue #52"
+  x-status: unverified
+  x-live-tested: true
+  responses:
+    "200":
+      description: KRS page (HTML).
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

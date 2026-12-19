@@ -1,0 +1,26 @@
+get:
+  operationId: mhsJadwalUjianContent
+  tags: [akademik]
+  summary: Exam schedule for one semester.
+  description: |
+    Called by the `#sesiId` change handler on the exam schedule page; returns
+    the same heading and table blocks as `view` for the chosen semester. Backs
+    `exams list --semester`.
+  x-provenance: "Manual capture from a maintainer session 2026-12-14, issue #74"
+  x-status: unverified
+  x-live-tested: true
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: Opaque per-session semester identifier from the page's `#sesiId` options. Never record it.
+      schema: { type: string }
+  responses:
+    "200":
+      description: HTML fragment that replaces the page's content area.
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

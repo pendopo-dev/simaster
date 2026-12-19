@@ -15,7 +15,14 @@ test:
 doc:
     RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --all-features
 
-check: fmt-check clippy test doc
+check: fmt-check clippy test doc site
+
+# Lint the OpenAPI spec and the TypeScript, check formatting, then typecheck and build the docs site.
+site: api-lint
+    bun fmt --check
+    bun lint
+    bun run --cwd apps/docs check
+    bun run --cwd apps/docs build
 
 run *args:
     cargo run -- {{args}}
@@ -26,7 +33,12 @@ deny:
 audit:
     cargo audit
 
-# Lint the multi-file OpenAPI documents (issue #51). Requires Node on PATH;
-# the CLI is fetched on demand, nothing is installed into the repo.
+# Lint the SIMASTER web OpenAPI document (issue #51).
 api-lint:
-    npx --yes @redocly/cli@2.77.0 lint docs/openapi/simaster-web/openapi.yaml docs/openapi/simaster-vnext/openapi.yaml
+    bun run api-lint
+
+jscpd:
+    bun run jscpd
+
+docs-dev:
+    bun run --cwd apps/docs dev

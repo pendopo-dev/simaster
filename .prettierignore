@@ -1,0 +1,2 @@
+# Captured SIMASTER pages; the parser tests depend on their exact markup.
+crates/cli/tests/fixtures/

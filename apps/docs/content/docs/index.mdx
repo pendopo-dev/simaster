@@ -1,0 +1,64 @@
+---
+title: Getting started
+description: Install simaster and read your SIMASTER data from the terminal.
+---
+
+simaster is an unofficial command-line tool for SIMASTER UGM. It reads your profile, class schedule, grades, attendance, transcript, and exam schedule, and prints them as tables or JSON.
+
+<Callout title="Good to know">
+  simaster is not affiliated with or endorsed by Universitas Gadjah Mada. Use it
+  only with your own account.
+</Callout>
+
+## Install
+
+Download a prebuilt binary for Linux, macOS, or Windows from [GitHub Releases](https://github.com/pendopo-dev/simaster/releases), or install it with `cargo-binstall`:
+
+```bash title="Terminal"
+cargo binstall --git https://github.com/pendopo-dev/simaster
+```
+
+To build from source, you need Rust 1.92 or later:
+
+```bash title="Terminal"
+cargo install --git https://github.com/pendopo-dev/simaster
+```
+
+Check the install:
+
+```bash title="Terminal"
+simaster --version
+simaster doctor
+```
+
+`doctor` checks your local setup and whether you're signed in. It never contacts SIMASTER.
+
+## Sign in
+
+```bash title="Terminal"
+simaster auth login
+```
+
+simaster asks for your UGM username and password and saves the session on your computer. See [Authentication](./authentication.mdx) for signing in from a script.
+
+## Read your data
+
+```bash title="Terminal"
+simaster schedule today
+simaster grades summary
+simaster attendance summary
+```
+
+Add `--json` to any command to get output you can pipe into other tools:
+
+```bash title="Terminal"
+simaster grades list --json | jq '.data[] | select(.grade == null)'
+```
+
+## Shell completions
+
+`completions` prints a completion script for `bash`, `zsh`, `fish`, `powershell`, or `elvish`:
+
+```bash title="Terminal"
+simaster completions zsh > ~/.zfunc/_simaster
+```

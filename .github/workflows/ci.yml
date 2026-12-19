@@ -33,10 +33,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Reject planning artifacts
+      - name: Reject docs outside the docs site
         run: |
-          if git ls-files | grep -Eq '^(docs/plans/|docs/ROADMAP\.md$|WORKER-REPORT\.md$)'; then
-            echo "::error::Planning artifacts must not be committed"
+          docs=$(git ls-files '*.md' '*.mdx' | grep -Ev '^(apps/docs/content/docs/|docs/agents/|\.github/|apps/docs/AGENTS\.md$|(README|AGENTS|CONTRIBUTING|SECURITY|GOVERNANCE|CODE_OF_CONDUCT|GLOSSARY)\.md$)' || true)
+          if [ -n "$docs" ]; then
+            echo "::error::Docs belong in apps/docs/content/docs or a GitHub issue:"
+            echo "$docs"
             exit 1
           fi
 
@@ -108,7 +110,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: npx --yes jscpd@5.4.3 --format rust --min-tokens 70 --ignore "**/tests.rs,**/tests/**" --exit-code 1 src
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run jscpd
 
   docs:
     name: docs
@@ -120,3 +124,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo doc --no-deps --all-features
+
+  site:
+    name: site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run api-lint
+      - run: bun fmt --check
+      - run: bun lint
+      - run: bun run --cwd apps/docs check
+      - run: bun run --cwd apps/docs build

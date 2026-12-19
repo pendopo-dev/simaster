@@ -7,11 +7,10 @@ handling of student data. By participating, you agree to the
 
 ## Prerequisites
 
-- **Rust stable** (pinned in `rust-toolchain.toml`); **MSRV 1.92** for edition
-  2024. CI checks the MSRV.
+- **Rust stable** (pinned in `rust-toolchain.toml`); **MSRV 1.92** for edition 2024. CI checks the MSRV.
 - **`just`** (optional) — recipes in the `justfile`.
-- **`cargo-nextest`**, **`cargo-deny`**, **`cargo-audit`** (optional) — faster
-  tests and dependency gates. CI runs the gates; run them before dependency
+- **Bun** (only for the docs site) — run `bun install` at the repository root.
+- **`cargo-deny`**, **`cargo-audit`** (optional) — dependency gates. CI runs the gates; run them before dependency
   changes.
 
 No SIMASTER account is needed. The test suite is offline.
@@ -34,7 +33,16 @@ cargo deny check                   # optional; CI enforces
 cargo audit                        # optional; CI runs weekly
 ```
 
-`just check` runs format check, clippy, tests, and docs. CI runs tests on Linux,
+For the docs site and other non-Rust files, Bun's built-in tools do the work:
+
+```bash
+bun fmt                            # format TS, MDX, Markdown, YAML, JSON, CSS
+bun fmt --check
+bun lint
+bun run --cwd apps/docs check      # astro sync, then bun check
+```
+
+`just check` runs all of the above, plus clippy, tests, and docs. CI runs tests on Linux,
 macOS, and Windows; format, clippy, MSRV, dependency, and docs jobs run on
 Ubuntu. All jobs are required checks.
 
@@ -84,32 +92,28 @@ first and the implementation second, and do not add a `test:` commit after a
 - **Integration tests** live in `tests/` and use `assert_cmd` and `predicates`.
 - **Fixtures** live under `tests/fixtures/` and must be sanitized: no real
   names, NIU numbers, cookies, tokens, or passwords.
-- **HTTP tests** use `wiremock` or another local mock. Auth tests mock discovery,
-  the token endpoint, JWKS, and user endpoints. PR CI must never contact
-  `simaster.ugm.ac.id`, `sso.ugm.ac.id`, `oauth.simaster.ugm.ac.id`, or
-  `api.simaster.ugm.ac.id`.
+- **HTTP tests** use a local mock server (`tiny_http`) and sanitized fixtures.
+  PR CI must never contact `simaster.ugm.ac.id` or `sso.ugm.ac.id`.
 - **Canary tests** are scheduled jobs that may use a maintainer's own account.
   They are not PR checks and fail loudly with `UPSTREAM_CHANGED` on drift.
 
 Every new command, flag, exit-code path, and JSON field needs a test. Prefer
 behavior assertions over implementation details. If a test needs a live server,
 use a sanitized fixture and mark the behavior `unverified`. Authentication
-changes need an independent security review covering PKCE, `state`, `nonce`,
-loopback binding, ID-token validation, storage, redaction, and logout limits.
+changes need an independent security review covering the CAS login, CAPTCHA
+handling, session storage, redaction, and logout.
 
 ## Endpoint changes
 
 An endpoint addition or change needs a sanitized fixture, a contract test that
 does not contact production, and provenance: where the evidence came from and
-the date observed. Official UGM ID OpenAPI/Swagger, OIDC discovery, and portal
-documentation are primary; prior-art static analysis is secondary and must be
-labelled. Record a stability value (`unverified`, `experimental`, `stable`, or
+the date observed. UGM documentation is primary; captured browser traffic
+and prior art are secondary and must be labelled. Record a stability value (`unverified`, `experimental`, `stable`, or
 `blocked`) and what would change it.
 
-Update [`docs/AUTH.md`](docs/AUTH.md) for authentication endpoints, or the
-relevant GitHub issue for data-adapter evidence. Never include the mobile app's
-client ID, embedded secret, tokens, cookies, authorization codes, PKCE
-verifiers, the custom-scheme redirect as a usable credential, or real student
+Record the evidence in the relevant GitHub issue. Never include the mobile app's
+client ID, embedded secret, tokens, cookies, authorization codes, the
+custom-scheme redirect as a usable credential, or real student
 data. A write endpoint needs an RFC, two approvals, a dry-run path, and an
 explicit opt-in flag.
 
@@ -132,9 +136,9 @@ Review correctness, security, data handling, and compatibility before style; ask
 
 ## Documentation
 
-- Repository docs describe current state only. No plans, milestones, or delivery history.
-- Task state lives in GitHub Issues; scratchpads live in the gitignored `docs/plans/`.
-- A behavior change updates the command table in [`README.md`](README.md) and [`docs/CLI-CONTRACT.md`](docs/CLI-CONTRACT.md); auth and architecture changes update [`docs/AUTH.md`](docs/AUTH.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- User docs live in the docs site under `apps/docs/content/docs/`. Write them for people: short sentences, examples first, no internal jargon.
+- A behavior change updates the matching docs page in the same pull request.
+- Design notes and decisions live in GitHub Issues, not in the repository. Scratchpads live in the gitignored `docs/plans/`.
 - Do not add a changelog or worker report to the repository.
 
 ## Release process

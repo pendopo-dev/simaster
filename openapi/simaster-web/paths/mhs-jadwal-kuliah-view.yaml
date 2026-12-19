@@ -1,0 +1,23 @@
+get:
+  operationId: mhsJadwalKuliahView
+  tags: [akademik]
+  summary: Weekly class schedule page.
+  description: |
+    Current-semester class schedule; backs `schedule today` and `schedule week`.
+    A `#sesiId` select lists semesters (selected = current). The table has
+    columns No, Kode, Mata Kuliah (`<b>name</b><br>Kelas: X`), SKS, Ke,
+    Pengajar (`<br>`-separated), and Jadwal Kuliah: one
+    `<Hari>, HH:MM-HH:MM Ruang <room>` line per session, empty for courses
+    without sessions.
+  x-provenance: "Manual capture from a maintainer session 2026-12-14, issue #72; redacted fixture tests/fixtures/mock-web-schedule.html"
+  x-status: unverified
+  x-live-tested: true
+  responses:
+    "200":
+      description: Page (HTML).
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

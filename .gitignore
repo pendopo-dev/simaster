@@ -29,3 +29,10 @@ WORKER-REPORT.md
 
 # The CAPTCHA model is downloaded into the user cache, not committed.
 *.onnx
+
+# JavaScript dependencies
+node_modules/
+
+# Per-developer agent skill installs
+/.agents/
+/skills-lock.json
