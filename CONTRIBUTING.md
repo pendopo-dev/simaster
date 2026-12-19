@@ -10,6 +10,8 @@ handling of student data. By participating, you agree to the
 - **Rust stable** (pinned in `rust-toolchain.toml`); **MSRV 1.92** for edition
   2024. CI checks the MSRV.
 - **`just`** (optional) — recipes in the `justfile`.
+- **Bun** (only for the docs site and `scripts/`) — run `bun install` at the
+  repository root.
 - **`cargo-nextest`**, **`cargo-deny`**, **`cargo-audit`** (optional) — faster
   tests and dependency gates. CI runs the gates; run them before dependency
   changes.
@@ -106,8 +108,7 @@ documentation are primary; prior-art static analysis is secondary and must be
 labelled. Record a stability value (`unverified`, `experimental`, `stable`, or
 `blocked`) and what would change it.
 
-Update [`docs/AUTH.md`](docs/AUTH.md) for authentication endpoints, or the
-relevant GitHub issue for data-adapter evidence. Never include the mobile app's
+Record the evidence in the relevant GitHub issue. Never include the mobile app's
 client ID, embedded secret, tokens, cookies, authorization codes, PKCE
 verifiers, the custom-scheme redirect as a usable credential, or real student
 data. A write endpoint needs an RFC, two approvals, a dry-run path, and an
@@ -132,9 +133,9 @@ Review correctness, security, data handling, and compatibility before style; ask
 
 ## Documentation
 
-- Repository docs describe current state only. No plans, milestones, or delivery history.
-- Task state lives in GitHub Issues; scratchpads live in the gitignored `docs/plans/`.
-- A behavior change updates the command table in [`README.md`](README.md) and [`docs/CLI-CONTRACT.md`](docs/CLI-CONTRACT.md); auth and architecture changes update [`docs/AUTH.md`](docs/AUTH.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- User docs live in the docs site under `apps/docs/content/docs/`. Write them for people: short sentences, examples first, no internal jargon.
+- A behavior change updates the matching docs page in the same pull request.
+- Design notes and decisions live in GitHub Issues, not in the repository. Scratchpads live in the gitignored `docs/plans/`.
 - Do not add a changelog or worker report to the repository.
 
 ## Release process

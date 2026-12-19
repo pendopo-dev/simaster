@@ -112,13 +112,12 @@ test('generates accurate OAuth contracts, redacted examples, and checks drift', 
   try {
     const generated = execute(project.scriptPath, [project.collectionPath])
     expect(generated.exitCode).toBe(0)
-    expect(generated.stdout).toContain('Generated 5 files')
+    expect(generated.stdout).toContain('Generated 4 files')
 
-    const docsRoot = join(project.root, 'docs', 'openapi', 'simaster-vnext')
+    const docsRoot = join(project.root, 'openapi', 'simaster-vnext')
     const authorize = await readFile(join(docsRoot, 'paths', 'oauth--authorize-get.yaml'), 'utf8')
     const token = await readFile(join(docsRoot, 'paths', 'oauth--token-post.yaml'), 'utf8')
     const example = await readFile(join(docsRoot, 'paths', 'v1--example-post.yaml'), 'utf8')
-    const provenance = await readFile(join(project.root, 'docs', 'SIMASTER-VNEXT-API.md'), 'utf8')
 
     const authorizationParameters = authorize.slice(0, authorize.indexOf('"responses":'))
     for (const name of ['response_type', 'client_id', 'redirect_uri']) {
@@ -138,8 +137,6 @@ test('generates accurate OAuth contracts, redacted examples, and checks drift', 
 
     expect(authorize).toContain('on 2031-02-03')
     expect(token).toContain('on 2031-02-03')
-    expect(provenance).toContain('on 2031-02-03')
-    expect(provenance).not.toContain('on 2026-11-23')
 
     const allGenerated = [authorize, token, example].join('\n')
     for (const secret of [

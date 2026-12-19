@@ -1,0 +1,41 @@
+---
+title: Exit codes and errors
+description: What each exit code and error code means.
+---
+
+simaster exits with `0` when a command succeeds. It never exits with `0` after a failure.
+
+## Exit codes
+
+| Exit code | Meaning |
+| ---: | --- |
+| `0` | Success |
+| `1` | General failure: configuration, local file, not found, or not implemented |
+| `2` | Invalid command or option |
+| `3` | You need to sign in, or the session expired |
+| `4` | Network failure or rate limit |
+| `5` | SIMASTER returned something simaster doesn't recognize |
+| `6` | SIMASTER refused the request |
+
+## Error codes
+
+Errors are printed to stderr with a code you can match on. With `--json`, the error is a JSON document. See [JSON output](./json-output.mdx#errors).
+
+| Code | Meaning | Exit code |
+| --- | --- | ---: |
+| `AUTH_REQUIRED` | No session. Run `simaster auth login`. | 3 |
+| `AUTH_EXPIRED` | The session expired. | 3 |
+| `AUTH_FAILED` | Wrong credentials, failed MFA, or an inactive account. | 3 |
+| `NETWORK` | Timeout, DNS, TLS, or connection failure. | 4 |
+| `RATE_LIMITED` | SIMASTER asked simaster to slow down. | 4 |
+| `UPSTREAM_CHANGED` | A SIMASTER page changed and simaster can't read it. | 5 |
+| `NOT_FOUND` | The thing you asked for doesn't exist for your account, like an unknown semester or course code. | 1 |
+| `PERMISSION_DENIED` | SIMASTER refused the request. | 6 |
+| `NOT_IMPLEMENTED` | The command exists but doesn't work yet. | 1 |
+| `CONFIG` | Missing or invalid configuration. | 1 |
+| `IO` | A local file or stdout write failed. | 1 |
+| `INTERNAL` | An unexpected bug in simaster. | 1 |
+
+<Callout title="Good to know">
+  `UPSTREAM_CHANGED` usually means SIMASTER updated a page. Retrying won't help. Please [open an issue](https://github.com/pendopo-dev/simaster/issues).
+</Callout>

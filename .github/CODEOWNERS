@@ -3,12 +3,11 @@
 * @Andhiki @vityasyyy
 
 # Authentication and credential handling require both owners.
-/src/auth/ @Andhiki @vityasyyy
-/docs/AUTH.md @Andhiki @vityasyyy
+/crates/cli/src/auth/ @Andhiki @vityasyyy
 /SECURITY.md @Andhiki @vityasyyy
 
 # API adapters and endpoint evidence require both owners.
-/src/api/ @Andhiki @vityasyyy
+/crates/cli/src/api/ @Andhiki @vityasyyy
 
 # CI and release workflows require both owners.
 /.github/workflows/ @Andhiki @vityasyyy

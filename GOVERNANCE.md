@@ -29,7 +29,7 @@ acceptance; an objection starts discussion, then a vote if consensus fails.
 quorum of two thirds of active maintainers. Ties fail. Reasons are recorded. A
 security maintainer may block a release for an unresolved security issue.
 
-**RFCs.** Required for a breaking CLI, JSON envelope, config, or exit-code change; a new authentication surface or credential-storage change; a new write command or safeguard; a repository, license, or governance change; or a new endpoint family. Open a pull request under `docs/rfcs/` when it exists, otherwise an issue with the `type:feature` or `breaking-change` label. It stays open at least 7 days and links the change.
+**RFCs.** Required for a breaking CLI, JSON envelope, config, or exit-code change; a new authentication surface or credential-storage change; a new write command or safeguard; a repository, license, or governance change; or a new endpoint family. Open it as an issue with the `type:feature` or `breaking-change` label. It stays open at least 7 days and links the change.
 
 ## Maintainer lifecycle
 

@@ -39,6 +39,14 @@ jobs:
             echo "::error::Planning artifacts must not be committed"
             exit 1
           fi
+      - name: Reject docs outside the docs site
+        run: |
+          docs=$(git ls-files '*.md' '*.mdx' | grep -Ev '^(apps/docs/content/docs/|docs/agents/|\.github/|apps/docs/AGENTS\.md$|[^/]+\.md$)' || true)
+          if [ -n "$docs" ]; then
+            echo "::error::Docs belong in apps/docs/content/docs or a GitHub issue:"
+            echo "$docs"
+            exit 1
+          fi
 
   clippy:
     name: clippy
@@ -108,7 +116,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: npx --yes jscpd@5.4.3 --format rust --min-tokens 70 --ignore "**/tests.rs,**/tests/**" --exit-code 1 src
+      - run: npx --yes jscpd@5.4.3 --format rust --min-tokens 70 --ignore "**/tests.rs,**/tests/**" --exit-code 1 crates/cli/src
 
   docs:
     name: docs
@@ -120,3 +128,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo doc --no-deps --all-features
+
+  site:
+    name: site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test scripts
+      - run: bun run --cwd apps/docs check
+      - run: bun run --cwd apps/docs build

@@ -1,0 +1,57 @@
+[package]
+name = "simaster"
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/pendopo-dev/simaster"
+homepage = "https://github.com/pendopo-dev/simaster"
+description = "Unofficial terminal-first CLI for SIMASTER UGM: scriptable, JSON-first, agent-friendly"
+readme = "../../README.md"
+keywords = ["cli", "ugm", "simaster", "student", "api"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "simaster"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = "warn"
+cast_possible_wrap = "warn"
+format_push_string = "warn"
+needless_pass_by_value = "warn"
+redundant_closure_for_method_calls = "warn"
+similar_names = "warn"
+
+[dependencies]
+clap = { version = "4.6.7", features = ["derive", "env", "wrap_help"] }
+clap_complete = "4.6.11"
+directories = "6.0.0"
+jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+open = "5"
+rpassword = "7"
+scraper = { version = "0.29", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3"
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+url = "2"
+
+[dev-dependencies]
+assert_cmd = "2.2.2"
+predicates = "3.1.4"
+tiny_http = "0.12"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/simaster-v{ version }-{ target }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"
