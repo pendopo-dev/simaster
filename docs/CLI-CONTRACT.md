@@ -11,24 +11,24 @@ Commands are noun-verb; the noun names a resource or surface and the verb names 
 | `simaster doctor` | available | local | Offline diagnostics. |
 | `simaster doctor --json` | available | local | Stable envelope; `schema_version: 1`. |
 | `simaster completions <shell>` | available | local | `bash`, `zsh`, `fish`, `powershell`, `elvish`. |
-| `simaster auth login` | available | UGM ID | Web login or browser PKCE with a registered public client. |
+| `simaster auth login` | available | web / UGM ID | Web login (default) or browser PKCE with a registered public client. |
 | `simaster auth status` | available | local | Read local session metadata and report local expiry. |
 | `simaster auth logout` | available | local | Delete the local session file. |
-| `simaster profile show` | available | UGM ID | Full profile from `/user/me`. |
-| `simaster whoami` | available | UGM ID | Basic identity from `/api/me`. |
-| `simaster schedule today` | available | web / vnext-gateway | Today's class schedule (`vnext-gateway` is `experimental`). |
-| `simaster schedule week` | available | web | Weekly class schedule (`NOT_IMPLEMENTED` without a web session). |
-| `simaster grades list` | available | web | Course grades (`NOT_IMPLEMENTED` without a web session). |
-| `simaster grades summary` | available | web | IPS and IPK (`NOT_IMPLEMENTED` without a web session). |
-| `simaster attendance summary` | available | web | Per-course attendance summary (`NOT_IMPLEMENTED` without a web session). |
-| `simaster attendance show <course-code>` | available | web | Per-meeting attendance for one course (`NOT_IMPLEMENTED` without a web session). |
-| `simaster transcript show` | available | web | Provisional transcript (`NOT_IMPLEMENTED` without a web session). |
-| `simaster exams list` | available | web | Midterm and final exam schedule (`NOT_IMPLEMENTED` without a web session). |
+| `simaster profile show` | available | web | Student profile from SIMASTER web biodata. |
+| `simaster whoami` | available | web | Basic identity (`username`, `name`, `email`) from SIMASTER web. |
+| `simaster schedule today` | available | web | Today's class schedule. |
+| `simaster schedule week` | available | web | Weekly class schedule. |
+| `simaster grades list` | available | web | Course grades. |
+| `simaster grades summary` | available | web | IPS and IPK. |
+| `simaster attendance summary` | available | web | Per-course attendance summary. |
+| `simaster attendance show <course-code>` | available | web | Per-meeting attendance for one course. |
+| `simaster transcript show` | available | web | Provisional transcript. |
+| `simaster exams list` | available | web | Midterm and final exam schedule. |
 
-Login accepts `--method auto|web|browser`. Auto chooses browser when
-`SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an optional
-`--username` and `--password-stdin`, reuses a valid local session, prompts for
-credentials on a terminal (or reads the password from stdin when
+Login accepts `--method web|browser|auto` and defaults to `web`. Auto chooses
+browser when `SIMASTER_CLIENT_ID` is set, and web otherwise. Web accepts an
+optional `--username` and `--password-stdin`, reuses a valid local session,
+prompts for credentials on a terminal (or reads the password from stdin when
 `--password-stdin` is passed), and prompts at the terminal if CAS presents a
 CAPTCHA challenge.
 Browser requires a registered client ID and binds
@@ -95,15 +95,14 @@ Login uses source `ugm-id` or `web`. Status and logout use source `local`. All t
 currently use null for `meta.fetched_at`. A missing or locally expired browser session
 is a successful status read. Auth errors leave stdout empty.
 
-For `whoami --json`, `data` contains `username`, `email`, `name`, `given_name`,
-`family_name`, `picture`, and `provider` from UGM ID `/api/me`. For
-`profile show --json`, `data` contains `user_id`, `username`, `email`,
-`nama_lengkap`, `user_tipe_id`, `user_tipe`, `user_identitas_id`,
-`user_identitas`, `user_identitas_nomor`, `is_blacklist`, `total_attributes`,
-and `attributes` from UGM ID `/user/me`. Both set `meta.source` to `ugm-id`
-and `meta.fetched_at` to an RFC 3339 UTC timestamp, never print a token, and
-fail with `UPSTREAM_CHANGED` (exit 5) if required fields are missing or the
-upstream status is unexpected.
+For `whoami --json`, `data` contains `username`, `name`, and `email` from the
+SIMASTER web session (`/akademik/data_mahasiswa/pddikti_biodata`). For
+`profile show --json`, `data` contains `username`, `name`, `email`, and
+nullable `birth_place`, `birth_date`, `religion`, `gender`, `country`, and
+`phone` (sensitive government IDs such as NIK and passport number are omitted).
+Both set `meta.source` to `web` and `meta.fetched_at` to an RFC 3339 UTC
+timestamp, never print a session cookie, and fail with `UPSTREAM_CHANGED`
+(exit 5) if required fields are missing or the upstream status is unexpected.
 
 Semester-scoped read commands cover the current semester unless
 `--semester` is given. For `schedule today --json` and
@@ -148,13 +147,9 @@ For `exams list --json`, `data` is an array of objects with `course_code`,
 without a scheduled exam are omitted. A page missing either the midterm or the
 final section fails with `UPSTREAM_CHANGED`.
 
-All read commands use the web session adapter (`meta.source = "web"`) when
-a web session cookie is stored. When only an official UGM ID access token is
-stored, `schedule today` falls back to the experimental vNext gateway adapter
-(`meta.source = "vnext-gateway"`, with a warning in `meta.warnings`), while
-every other read command returns `NOT_IMPLEMENTED` (exit 1) until its
-upstream contract is established. Missing fields, changed HTML tables,
-unknown attendance statuses, or unexpected statuses return
+All read commands use the web session adapter (`meta.source = "web"`). Without
+a stored web session they fail with `AUTH_REQUIRED` (exit 3). Missing fields,
+changed HTML tables, unknown attendance statuses, or unexpected statuses return
 `UPSTREAM_CHANGED` (exit 5).
 
 ## Exit codes

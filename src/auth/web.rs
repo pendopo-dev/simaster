@@ -151,10 +151,6 @@ impl Web {
         Ok(self.stored()?.map(|session| session.username))
     }
 
-    pub(crate) fn has_session(&self) -> Result<bool, Error> {
-        Ok(self.stored()?.is_some())
-    }
-
     /// Fetch an authenticated portal HTML page using the stored session cookie.
     pub(crate) fn get_html(&mut self, path: &str) -> Result<String, Error> {
         let session = self.stored()?.ok_or(Error::Required)?;

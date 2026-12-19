@@ -5,9 +5,9 @@ agent-friendly. Built for students who prefer the shell, scripts, and AI agents
 over a web UI.
 
 **Status: pre-alpha.** There is no released binary yet. Offline diagnostics,
-shell completions, web login, browser authentication, UGM ID identity/profile,
-and read-only academic data commands (`schedule`, `grades`, `attendance`,
-`transcript`, `exams`) are available.
+shell completions, web login (default), browser authentication, identity/profile
+(`whoami`, `profile show`), and read-only academic data commands (`schedule`,
+`grades`, `attendance`, `transcript`, `exams`) are available.
 
 [![CI](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml/badge.svg)](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
@@ -63,19 +63,19 @@ client. See [Authentication](docs/AUTH.md) for setup.
 | `simaster doctor` | available | Offline environment and config checks. |
 | `simaster doctor --json` | available | Stable envelope, `schema_version: 1`. |
 | `simaster completions <shell>` | available | `bash`, `zsh`, `fish`, `powershell`, `elvish`. |
-| `simaster auth login` | available | Web login or browser PKCE with a registered UGM ID client. |
+| `simaster auth login` | available | Web login (default) or browser PKCE (`--method browser`) with a registered UGM ID client. |
 | `simaster auth status` | available | Local session metadata and expiry. |
 | `simaster auth logout` | available | Remove the local session file. |
-| `simaster profile show` | available | Full profile through UGM ID (`/user/me`). |
-| `simaster whoami` | available | Basic identity through UGM ID (`/api/me`). |
-| `simaster schedule today` | available | Today's class schedule (web adapter; experimental vNext fallback). |
-| `simaster schedule week` | available | Weekly class schedule (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster grades list` | available | Recorded course grades (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster grades summary` | available | IPS and IPK (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster attendance summary` | available | Per-course attendance summary (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster attendance show <course-code>` | available | Per-meeting attendance for one course (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster transcript show` | available | Provisional transcript (web adapter; `NOT_IMPLEMENTED` on vNext). |
-| `simaster exams list` | available | Midterm and final exam schedule (web adapter; `NOT_IMPLEMENTED` on vNext). |
+| `simaster profile show` | available | Student profile from SIMASTER web biodata. |
+| `simaster whoami` | available | Basic identity (`username`, `name`, `email`) from SIMASTER web. |
+| `simaster schedule today` | available | Today's class schedule (web adapter). |
+| `simaster schedule week` | available | Weekly class schedule (web adapter). |
+| `simaster grades list` | available | Recorded course grades (web adapter). |
+| `simaster grades summary` | available | IPS and IPK (web adapter). |
+| `simaster attendance summary` | available | Per-course attendance summary (web adapter). |
+| `simaster attendance show <course-code>` | available | Per-meeting attendance for one course (web adapter). |
+| `simaster transcript show` | available | Provisional transcript (web adapter). |
+| `simaster exams list` | available | Midterm and final exam schedule (web adapter). |
 
 `schedule week`, `grades`, `attendance`, and `exams list` read the current
 semester by default; pass `--semester "Gasal 2024/2025"` for another one.
@@ -83,7 +83,7 @@ semester by default; pass `--semester "Gasal 2024/2025"` for another one.
 ## Authentication
 
 ```bash
-simaster auth login --method web
+simaster auth login
 simaster auth status --json
 simaster auth logout
 ```
