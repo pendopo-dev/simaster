@@ -1,9 +1,8 @@
 import type { APIRoute, GetStaticPaths, InferGetStaticPropsType } from "astro";
 import { docsLlms } from "@/lib/source";
+import { base } from "@/lib/shared";
 
 export const prerender = true;
-
-const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 // Page markdown URLs carry the base path, while llms.txt and llms-full.txt don't.
 // Astro adds the base itself, so strip it from the route and keep the full URL to serve.
