@@ -1,6 +1,6 @@
 # Security policy
 
-`simaster` handles credentials, session cookies, OAuth tokens, and student data.
+`simaster` handles credentials, session cookies, and student data.
 Reports are welcome and handled privately.
 
 ## Supported versions
@@ -19,8 +19,8 @@ Best-effort, not a contractual SLA: acknowledgement within 3 business days; asse
 
 | In scope | Out of scope |
 |---|---|
-| Secret leakage in output, logs, errors, fixtures, or docs. | UGM servers, SIMASTER, SSO, OAuth, or the mobile app. Report those to UGM. |
-| Auth bypass, session fixation, PKCE downgrade, `state`/`nonce` mismatch, loopback exposure, ID-token bypass, unsafe refresh. | Social engineering, phishing, or physical access. |
+| Secret leakage in output, logs, errors, fixtures, or docs. | UGM servers, SIMASTER, SSO, or the mobile app. Report those to UGM. |
+| Auth bypass, session fixation, or a session leaking to another account. | Social engineering, phishing, or physical access. |
 | Insecure storage, a plaintext fallback without warning, insecure defaults, or missing write safeguards. | Denial of service, flooding, brute force, or missing headers on a host we do not control. |
 | IDOR or cross-account access in this CLI's code or fixtures. | Reports requiring another person's account, data, or credentials. |
 | Reachable dependency or supply-chain issues. | CAPTCHA solving, MFA bypass, or rate-limit evasion. |
@@ -34,18 +34,12 @@ We will not pursue legal action or report a researcher for accidental, good-fait
 
 ## Authorization and credential rules
 
-- **Browser PKCE only for UGM ID.** Authorization Code + PKCE `S256`, never `plain` or the password grant.
-- **One-time `state` and `nonce`.** Use a secure random source, compare `state` exactly, and validate `nonce` against the ID token.
-- **Loopback isolation.** Bind `127.0.0.1` only, accept one request, close, and enforce a finite timeout. No custom scheme or wildcard host.
-- **ID-token validation.** Verify RS256 with the published JWKS, `kid`, `iss`, `aud`, `exp`, and `nonce`. Compare `iss` to the literal discovery issuer and fail closed as `UPSTREAM_CHANGED`; the published issuer omits `https://`.
-- **No public-client secret.** A public/native client uses `token_endpoint_auth_method=none`. `SIMASTER_CLIENT_SECRET` is confidential-client-only and experimental; it is never shipped.
-- **Logout limitation.** A public client cannot introspect or revoke; both need HTTP Basic. Delete local state and open `/oauth/logout` with `id_token_hint` when available; report partial failures.
-- **No passwords in argv, no secrets in logs.** Read passwords from a prompt or stdin. Never log passwords, cookies, tokens, authorization codes, PKCE verifiers, client secrets, or full callback bodies; redact errors.
-- **Keyring first, no local secrets, no reuse.** Persistent credentials use the OS keyring when available; the fallback is `0600` on Unix or a restricted ACL on Windows and never lives in a project directory. A checkout has no credential file, and a session belongs to one person.
+- **No passwords in argv, no secrets in logs.** Read passwords from a prompt or stdin. Never log passwords, cookies, CAPTCHA answers, or full response bodies; redact errors.
+- **One local session file, no reuse.** The session lives in the user config directory, in a `0700` folder and a `0600` file on Unix, and never in a project directory. A checkout has no credential file, and a session belongs to one person.
 
 ## Upstream risk
 
-Official UGM ID behavior is `documented by UGM` and `live-tested: no` until an authorized test is recorded; vNext and web behavior is `unverified`. Validate the literal discovery issuer and normalize transport only. Contract tests mock discovery, token, JWKS, and user endpoints and never contact production; a scheduled canary may detect drift with a maintainer's own account and fails with `UPSTREAM_CHANGED`. The CLI is read-only; future writes require `--allow-write`, `--dry-run`, and confirmation unless `--yes` is given. Do not bypass CAPTCHA, MFA, rate limits, or authorization.
+SIMASTER web behavior is `unverified` and `live-tested: no` until an authorized test is recorded. Contract tests use sanitized fixtures and local mock servers and never contact production; a scheduled canary may detect drift with a maintainer's own account and fails with `UPSTREAM_CHANGED`. The CLI is read-only; future writes require `--allow-write`, `--dry-run`, and confirmation unless `--yes` is given. Do not bypass CAPTCHA, MFA, rate limits, or authorization.
 
 ## Disclosure timeline
 

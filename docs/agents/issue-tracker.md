@@ -26,7 +26,7 @@ Phases are native GitHub milestones. Discover them; do not duplicate the list in
 | `type:bug` | Something is broken |
 | `type:feature` | New capability or behavior change |
 | `type:spec` | Milestone or spec-shaped work item |
-| `area:auth` | Authentication, OAuth, sessions |
+| `area:auth` | Authentication and sessions |
 | `area:api` | API endpoints, adapters, endpoint evidence |
 | `area:ui` | Human-facing output: renderers, prompts, colour, future TUI |
 | `blocked:upstream` | Waiting on UGM or DTI |

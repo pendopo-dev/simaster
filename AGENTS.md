@@ -1,9 +1,9 @@
 ## Constraints
 
-- Official UGM ID OAuth 2.0/OIDC documentation is the primary auth evidence. Prior-art mobile-app analysis is secondary evidence for the vNext data adapter.
+- Sign-in uses the SIMASTER web session through UGM's CAS login. UGM documentation is primary evidence; captured browser traffic and prior art are secondary and must be labelled.
 - Read-only by default. Writes require a separate milestone and an RFC.
 - No embedded mobile client secret and no multi-user token reuse.
-- No live authenticated SIMASTER calls in PR CI. A public `/health` check and mocked discovery/token/user endpoints are the test boundary.
+- No live authenticated SIMASTER calls in PR CI. Sanitized fixtures and local mock servers are the test boundary.
 - Every endpoint claim is marked `documented by UGM` or `unverified`, and `live-tested: no` unless an authorized live test is recorded.
 - A command is not "done" until its help, JSON contract, exit codes, tests, and docs agree.
 
@@ -22,9 +22,10 @@
 
 ## Code structure
 
-- Keep the single-crate layout (`docs/adr/0001-single-crate.md`) and name files strictly by architectural role (e.g. `auth/web.rs`, `api/web.rs`, `cli/academic.rs`) rather than splitting into ad-hoc subfeature files to chase an arbitrary line limit.
-- Strict layer boundary: `src/main.rs` (`cli/`, `error.rs`, `output.rs`) is the CLI adapter only; `src/lib.rs` (`auth/`, `api/`, `profile/`) is the reusable `simaster` core library. Dependency direction is strictly one-way (`cli -> core`).
-- Core library modules must never depend on `clap`, terminal prompts/I/O, stdout/stderr formatting, exit codes, or CLI command strings in error messages; canonical error codes live on `simaster::Error::code()`, and CLI hints/formatting live in `src/error.rs`.
+- Rust crates live in `crates/` (Cargo workspace); Bun apps live in `apps/` (Bun workspace); OpenAPI files live in `openapi/`.
+- Keep `simaster` a single crate in `crates/cli` and name files strictly by architectural role (e.g. `auth/web.rs`, `api/web.rs`, `cli/academic.rs`) rather than splitting into ad-hoc subfeature files to chase an arbitrary line limit.
+- Strict layer boundary: `crates/cli/src/main.rs` (`cli/`, `error.rs`, `output.rs`) is the CLI adapter only; `crates/cli/src/lib.rs` (`auth/`, `api/`, `profile/`) is the reusable `simaster` core library. Dependency direction is strictly one-way (`cli -> core`).
+- Core library modules must never depend on `clap`, terminal prompts/I/O, stdout/stderr formatting, exit codes, or CLI command strings in error messages; canonical error codes live on `simaster::Error::code()`, and CLI hints/formatting live in `crates/cli/src/error.rs`.
 - Keep transport/storage seams injectable (`Web::with_cookie`, CAPTCHA callbacks, single `simaster::config_dir()`) so future MCP servers, SDKs, or HTTP APIs can reuse the core library without touching disk or terminal I/O.
 - No re-exports.
 - No `#[path = "..."]`.
@@ -32,9 +33,10 @@
 
 ## Documentation
 
-- Repository docs describe current state only. No plans, milestones, or delivery history.
-- Task state lives in GitHub Issues/milestones; scratchpads live in gitignored `docs/plans/`.
-- Human docs are indexed from `README.md`; agent instructions are `AGENTS.md` and `docs/agents/`.
+- The only human docs are `README.md`, the community files, and the docs site in `apps/docs/content/docs/`. Do not add Markdown docs, ADRs, or design notes anywhere else.
+- Write docs site pages in plain human language, in the style of the Next.js docs: short sentences, examples first, no internal jargon.
+- Task state and decisions live in GitHub Issues/milestones; scratchpads live in gitignored `docs/plans/`.
+- Agent instructions are `AGENTS.md` and `docs/agents/`.
 
 ## Agent skills
 
@@ -48,4 +50,4 @@ Five canonical triage roles map 1:1 to label strings (`needs-triage`, `needs-inf
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` at the repo root, ADRs in `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: `GLOSSARY.md` at the repo root. See `docs/agents/domain.md`.

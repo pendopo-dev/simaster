@@ -1,0 +1,53 @@
+---
+title: Authentication
+description: Sign in, check your session, and sign out.
+---
+
+simaster signs in to SIMASTER with your own UGM account and stores the session in a file only you can read.
+
+## Sign in
+
+```bash title="Terminal"
+simaster auth login
+```
+
+simaster asks for your username and password. If SIMASTER shows a CAPTCHA, simaster saves the image to a temporary file, opens it, and asks you to type the answer.
+
+If you already have a valid session, `auth login` reuses it and does not ask again.
+
+To sign in from a script, pass the username and read the password from stdin:
+
+```bash title="Terminal"
+printf '%s' "$UGM_PASSWORD" | simaster auth login --username <ugm-username> --password-stdin
+```
+
+## Options
+
+| Option | Description |
+| --- | --- |
+| `--username <USERNAME>` | Your UGM username. Omit it to reuse the saved account or be asked. |
+| `--password-stdin` | Read the password from stdin instead of asking. |
+
+## Check your session
+
+```bash title="Terminal"
+simaster auth status
+```
+
+`auth status` shows who is signed in. It reads the local session file and does not contact SIMASTER.
+
+## Sign out
+
+```bash title="Terminal"
+simaster auth logout
+```
+
+This deletes the local session file.
+
+## Where the session is stored
+
+Sessions are saved under `sessions/` in the simaster config directory, for example `~/.config/simaster/sessions/` on Linux. Run `simaster doctor` to see the exact path. The file is readable only by your user.
+
+<Callout title="Good to know">
+  Never share the session file. Anyone who has it can read your SIMASTER data.
+</Callout>

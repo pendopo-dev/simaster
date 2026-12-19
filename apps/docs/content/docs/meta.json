@@ -1,0 +1,3 @@
+{
+  "pages": ["index", "authentication", "commands", "json-output", "exit-codes", "configuration", "scripting"]
+}

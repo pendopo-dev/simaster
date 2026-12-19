@@ -1,0 +1,5 @@
+{
+  "name": "simaster",
+  "private": true,
+  "workspaces": ["apps/*"]
+}
