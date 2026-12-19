@@ -10,18 +10,18 @@ get:
   servers:
     - url: https://sso.ugm.ac.id
   security: []
-  x-provenance: 'prior-art: sultandevin/sedang-kkn src/utils/simaster.py (lt extraction); POST confirmed by HAR'
+  x-provenance: "prior-art: sultandevin/sedang-kkn src/utils/simaster.py (lt extraction); POST confirmed by HAR"
   x-status: unverified
   x-live-tested: false
   responses:
-    '200':
+    "200":
       description: CAS login form (HTML) with `lt` token and `service` parameter.
       content:
         text/html:
           schema:
-            $ref: '../components/schemas/HtmlBody.yaml'
+            $ref: "../components/schemas/HtmlBody.yaml"
     default:
-      $ref: '../components/responses/UnexpectedError.yaml'
+      $ref: "../components/responses/UnexpectedError.yaml"
 post:
   operationId: casLogin
   tags: [auth]
@@ -36,7 +36,7 @@ post:
   servers:
     - url: https://sso.ugm.ac.id
   security: []
-  x-provenance: 'HAR capture 2026-11-11 (plain path, field names) and prior-art sultandevin/sedang-kkn src/utils/simaster.py (jsessionid variant, submit value), recorded in issue #52'
+  x-provenance: "HAR capture 2026-11-11 (plain path, field names) and prior-art sultandevin/sedang-kkn src/utils/simaster.py (jsessionid variant, submit value), recorded in issue #52"
   x-status: unverified
   x-live-tested: true
   requestBody:
@@ -65,7 +65,7 @@ post:
               description: Service URL to redirect back to; carried over from the login form.
           required: [username, password, lt, _eventId]
   responses:
-    '302':
+    "302":
       description: |
         Success. Redirects to
         `https://simaster.ugm.ac.id/ugmfw/signin_simaster/signin_proses?ticket=ST-…`.
@@ -73,4 +73,4 @@ post:
         Location:
           schema: { type: string }
     default:
-      $ref: '../components/responses/UnexpectedError.yaml'
+      $ref: "../components/responses/UnexpectedError.yaml"

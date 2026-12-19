@@ -21,16 +21,16 @@ Phases are native GitHub milestones. Discover them; do not duplicate the list in
 
 ## Labels
 
-| Label | Meaning |
-| --- | --- |
-| `type:bug` | Something is broken |
-| `type:feature` | New capability or behavior change |
-| `type:spec` | Milestone or spec-shaped work item |
-| `area:auth` | Authentication and sessions |
-| `area:api` | API endpoints, adapters, endpoint evidence |
-| `area:ui` | Human-facing output: renderers, prompts, colour, future TUI |
-| `blocked:upstream` | Waiting on UGM or DTI |
-| `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` | Triage roles, see `triage-labels.md` |
+| Label                                                                         | Meaning                                                     |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `type:bug`                                                                    | Something is broken                                         |
+| `type:feature`                                                                | New capability or behavior change                           |
+| `type:spec`                                                                   | Milestone or spec-shaped work item                          |
+| `area:auth`                                                                   | Authentication and sessions                                 |
+| `area:api`                                                                    | API endpoints, adapters, endpoint evidence                  |
+| `area:ui`                                                                     | Human-facing output: renderers, prompts, colour, future TUI |
+| `blocked:upstream`                                                            | Waiting on UGM or DTI                                       |
+| `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix` | Triage roles, see `triage-labels.md`                        |
 
 ## Conventions
 

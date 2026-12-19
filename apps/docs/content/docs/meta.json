@@ -1,3 +1,11 @@
 {
-  "pages": ["index", "authentication", "commands", "json-output", "exit-codes", "configuration", "scripting"]
+  "pages": [
+    "index",
+    "authentication",
+    "commands",
+    "json-output",
+    "exit-codes",
+    "configuration",
+    "scripting"
+  ]
 }

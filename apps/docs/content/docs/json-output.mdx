@@ -23,18 +23,19 @@ Every command wraps its result in the same envelope:
 }
 ```
 
-| Field | Description |
-| --- | --- |
-| `schema_version` | Increases when a field is removed or changes type. Adding a field doesn't change it. |
-| `data` | The result. Its shape depends on the command. |
+| Field             | Description                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `schema_version`  | Increases when a field is removed or changes type. Adding a field doesn't change it.    |
+| `data`            | The result. Its shape depends on the command.                                           |
 | `meta.fetched_at` | When the data was read from SIMASTER, in RFC 3339 UTC. `null` when nothing was fetched. |
-| `meta.source` | Where the data came from: `web` (SIMASTER) or `local` (your computer). |
-| `meta.warnings` | Warnings as strings. Always present, often empty. |
+| `meta.source`     | Where the data came from: `web` (SIMASTER) or `local` (your computer).                  |
+| `meta.warnings`   | Warnings as strings. Always present, often empty.                                       |
 
 Field names and types are stable. Key order is not.
 
 <Callout title="Good to know">
-  `doctor --json` is a local check and uses `meta.generated_at_unix` instead of `fetched_at`.
+  `doctor --json` is a local check and uses `meta.generated_at_unix` instead of
+  `fetched_at`.
 </Callout>
 
 ## Errors
@@ -57,14 +58,14 @@ When a command fails with `--json`, stdout stays empty and simaster prints an er
 
 ### `auth login`, `auth status`
 
-| Field | Description |
-| --- | --- |
-| `status` | `signed_in` or `signed_out` |
-| `provider` | `web` when signed in, otherwise `null` |
-| `username` | Your username, or `null` |
-| `scopes` | Always an empty array for now |
-| `expires_at_unix` | Always `null` for now |
-| `storage` | Always `file` |
+| Field             | Description                            |
+| ----------------- | -------------------------------------- |
+| `status`          | `signed_in` or `signed_out`            |
+| `provider`        | `web` when signed in, otherwise `null` |
+| `username`        | Your username, or `null`               |
+| `scopes`          | Always an empty array for now          |
+| `expires_at_unix` | Always `null` for now                  |
+| `storage`         | Always `file`                          |
 
 `auth logout` returns `data.removed`, which is `true` when a session was deleted.
 
@@ -78,15 +79,15 @@ When a command fails with `--json`, stdout stays empty and simaster prints an er
 
 An array of class sessions:
 
-| Field | Description |
-| --- | --- |
-| `course_code` | Course code |
-| `course_name` | Course name |
-| `class` | Class name |
-| `day` | Weekday in English, like `Monday` |
-| `time` | `HH:MM-HH:MM` |
-| `room` | Room |
-| `lecturer` | Lecturers, joined with `; ` when there are several |
+| Field         | Description                                        |
+| ------------- | -------------------------------------------------- |
+| `course_code` | Course code                                        |
+| `course_name` | Course name                                        |
+| `class`       | Class name                                         |
+| `day`         | Weekday in English, like `Monday`                  |
+| `time`        | `HH:MM-HH:MM`                                      |
+| `room`        | Room                                               |
+| `lecturer`    | Lecturers, joined with `; ` when there are several |
 
 A course that meets twice a week appears twice. Courses without scheduled meetings, like a thesis or internship, don't appear.
 
@@ -96,10 +97,10 @@ An array of courses with `semester` (for example `Semester Gasal 2024/2025`), `c
 
 ### `grades summary`
 
-| Field | Description |
-| --- | --- |
-| `semester` | Semester label |
-| `semester_grade_points`, `semester_credits`, `ips` | This semester's totals and IPS |
+| Field                                                  | Description                         |
+| ------------------------------------------------------ | ----------------------------------- |
+| `semester`                                             | Semester label                      |
+| `semester_grade_points`, `semester_credits`, `ips`     | This semester's totals and IPS      |
 | `cumulative_grade_points`, `cumulative_credits`, `ipk` | Totals and IPK across all semesters |
 
 Each group is `null` while SIMASTER leaves it empty.
@@ -112,16 +113,16 @@ An array of courses with `course_code`, `course_name`, `attended`, `total`, and 
 
 One course with the summary fields above, plus `class` and `meetings`. Each meeting has:
 
-| Field | Description |
-| --- | --- |
-| `meeting` | Meeting number |
-| `date` | `YYYY-MM-DD` |
-| `time` | `HH:MM-HH:MM` |
-| `room` | Room |
-| `status` | `present`, `excused`, `removed`, or `not_recorded` |
-| `method` | `qr`, `lecturer`, or `admin` for present meetings, otherwise `null` |
-| `check_in` | `HH:MM`, or `null` |
-| `note` | Note, or `null` |
+| Field      | Description                                                         |
+| ---------- | ------------------------------------------------------------------- |
+| `meeting`  | Meeting number                                                      |
+| `date`     | `YYYY-MM-DD`                                                        |
+| `time`     | `HH:MM-HH:MM`                                                       |
+| `room`     | Room                                                                |
+| `status`   | `present`, `excused`, `removed`, or `not_recorded`                  |
+| `method`   | `qr`, `lecturer`, or `admin` for present meetings, otherwise `null` |
+| `check_in` | `HH:MM`, or `null`                                                  |
+| `note`     | Note, or `null`                                                     |
 
 `present` and `excused` meetings count toward `attended`. `removed` means the lecturer took the record off. `not_recorded` covers both absences and meetings that didn't count toward `total`, because SIMASTER doesn't tell them apart.
 

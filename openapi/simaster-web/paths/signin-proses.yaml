@@ -17,7 +17,7 @@ get:
     The CAPTCHA challenge is mandatory on this path: every observed login
     lands on the CAPTCHA page, so the web fallback cannot be fully automated.
   security: []
-  x-provenance: 'HAR capture 2026-11-11 (ticket variant) and prior-art sultandevin/sedang-kkn src/utils/simaster.py (no-ticket variant), recorded in issue #52'
+  x-provenance: "HAR capture 2026-11-11 (ticket variant) and prior-art sultandevin/sedang-kkn src/utils/simaster.py (no-ticket variant), recorded in issue #52"
   x-status: unverified
   x-live-tested: true
   parameters:
@@ -27,12 +27,12 @@ get:
       description: CAS service ticket (`ST-…`) issued by the CAS login POST.
       schema: { type: string }
   responses:
-    '301':
+    "301":
       description: Permanent redirect (scheme upgrade `http` → `https`).
       headers:
         Location:
           schema: { type: string }
-    '302':
+    "302":
       description: |
         Next step of the login flow: the CAS login page on `sso.ugm.ac.id`
         (no ticket), the same path over `http` (observed quirk), or
@@ -42,4 +42,4 @@ get:
         Location:
           schema: { type: string }
     default:
-      $ref: '../components/responses/UnexpectedError.yaml'
+      $ref: "../components/responses/UnexpectedError.yaml"

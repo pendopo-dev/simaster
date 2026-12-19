@@ -11,7 +11,7 @@ post:
     The CAS fallback (`signin_proses` → `sso.ugm.ac.id/cas/login` → CAPTCHA)
     is the behavior confirmed by capture; see those operations.
   security: []
-  x-provenance: 'prior-art: sultandevin/sedang-kkn src/utils/simaster.py'
+  x-provenance: "prior-art: sultandevin/sedang-kkn src/utils/simaster.py"
   x-status: unverified
   x-live-tested: false
   requestBody:
@@ -30,7 +30,7 @@ post:
               type: string
           required: [username, password]
   responses:
-    '200':
+    "200":
       description: |
         JSON login result with `isLogin` and `namaLengkap`, plus the session
         cookie. Exact response schema is prior-art-derived and unverified.
@@ -42,4 +42,4 @@ post:
               isLogin: { type: boolean }
               namaLengkap: { type: string }
     default:
-      $ref: '../components/responses/UnexpectedError.yaml'
+      $ref: "../components/responses/UnexpectedError.yaml"

@@ -2,4 +2,4 @@ description: Unexpected response. This surface returns HTML error pages, not a J
 content:
   text/html:
     schema:
-      $ref: '../schemas/HtmlBody.yaml'
+      $ref: "../schemas/HtmlBody.yaml"

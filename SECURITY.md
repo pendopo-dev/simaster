@@ -17,14 +17,14 @@ Best-effort, not a contractual SLA: acknowledgement within 3 business days; asse
 
 ## Scope
 
-| In scope | Out of scope |
-|---|---|
-| Secret leakage in output, logs, errors, fixtures, or docs. | UGM servers, SIMASTER, SSO, or the mobile app. Report those to UGM. |
-| Auth bypass, session fixation, or a session leaking to another account. | Social engineering, phishing, or physical access. |
+| In scope                                                                                                | Out of scope                                                                              |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Secret leakage in output, logs, errors, fixtures, or docs.                                              | UGM servers, SIMASTER, SSO, or the mobile app. Report those to UGM.                       |
+| Auth bypass, session fixation, or a session leaking to another account.                                 | Social engineering, phishing, or physical access.                                         |
 | Insecure storage, a plaintext fallback without warning, insecure defaults, or missing write safeguards. | Denial of service, flooding, brute force, or missing headers on a host we do not control. |
-| IDOR or cross-account access in this CLI's code or fixtures. | Reports requiring another person's account, data, or credentials. |
-| Reachable dependency or supply-chain issues. | CAPTCHA solving, MFA bypass, or rate-limit evasion. |
-| Documentation that could expose credentials or personal data. | |
+| IDOR or cross-account access in this CLI's code or fixtures.                                            | Reports requiring another person's account, data, or credentials.                         |
+| Reachable dependency or supply-chain issues.                                                            | CAPTCHA solving, MFA bypass, or rate-limit evasion.                                       |
+| Documentation that could expose credentials or personal data.                                           |                                                                                           |
 
 This project cannot authorize testing of UGM systems.
 

@@ -3,15 +3,15 @@ get:
   tags: [akademik]
   summary: PDDikti KRS page.
   description: PDDikti study-plan (KRS) mirror page, ~60 KB HTML.
-  x-provenance: 'HAR captures 2026-11-11, recorded in issue #52'
+  x-provenance: "HAR captures 2026-11-11, recorded in issue #52"
   x-status: unverified
   x-live-tested: true
   responses:
-    '200':
+    "200":
       description: PDDikti KRS page (HTML).
       content:
         text/html:
           schema:
-            $ref: '../components/schemas/HtmlBody.yaml'
+            $ref: "../components/schemas/HtmlBody.yaml"
     default:
-      $ref: '../components/responses/UnexpectedError.yaml'
+      $ref: "../components/responses/UnexpectedError.yaml"

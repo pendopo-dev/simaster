@@ -7,8 +7,7 @@ handling of student data. By participating, you agree to the
 
 ## Prerequisites
 
-- **Rust stable** (pinned in `rust-toolchain.toml`); **MSRV 1.92** for edition
-  2024. CI checks the MSRV.
+- **Rust stable** (pinned in `rust-toolchain.toml`); **MSRV 1.92** for edition 2024. CI checks the MSRV.
 - **`just`** (optional) — recipes in the `justfile`.
 - **Bun** (only for the docs site) — run `bun install` at the repository root.
 - **`cargo-deny`**, **`cargo-audit`** (optional) — dependency gates. CI runs the gates; run them before dependency

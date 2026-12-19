@@ -51,77 +51,77 @@ security:
   - sessionCookie: []
 paths:
   /cas/login:
-    $ref: './paths/cas-login.yaml'
+    $ref: "./paths/cas-login.yaml"
   /services/simaster/service_login:
-    $ref: './paths/service-login.yaml'
+    $ref: "./paths/service-login.yaml"
   /ugmfw/signin_simaster/signin_proses:
-    $ref: './paths/signin-proses.yaml'
+    $ref: "./paths/signin-proses.yaml"
   /ugmfw/signin_simaster/captchasound_verification:
-    $ref: './paths/captchasound-verification.yaml'
+    $ref: "./paths/captchasound-verification.yaml"
   /ugmfw/signin_simaster/captcha_sound/:
-    $ref: './paths/captcha-sound.yaml'
+    $ref: "./paths/captcha-sound.yaml"
   /ugmfw/signin_simaster/captcha_sound_play:
-    $ref: './paths/captcha-sound-play.yaml'
+    $ref: "./paths/captcha-sound-play.yaml"
   /beranda/beranda/view:
-    $ref: './paths/beranda-view.yaml'
+    $ref: "./paths/beranda-view.yaml"
   /beranda/beranda/view_menu_favorit:
-    $ref: './paths/beranda-view-menu-favorit.yaml'
+    $ref: "./paths/beranda-view-menu-favorit.yaml"
   /beranda/beranda/view_akun:
-    $ref: './paths/beranda-view-akun.yaml'
+    $ref: "./paths/beranda-view-akun.yaml"
   /beranda/beranda/view_agenda:
-    $ref: './paths/beranda-view-agenda.yaml'
+    $ref: "./paths/beranda-view-agenda.yaml"
   /beranda/beranda/view_notifikasi:
-    $ref: './paths/beranda-view-notifikasi.yaml'
+    $ref: "./paths/beranda-view-notifikasi.yaml"
   /beranda/beranda/view_attribute:
-    $ref: './paths/beranda-view-attribute.yaml'
+    $ref: "./paths/beranda-view-attribute.yaml"
   /beranda/beranda/view_fitur:
-    $ref: './paths/beranda-view-fitur.yaml'
+    $ref: "./paths/beranda-view-fitur.yaml"
   /beranda/beranda/view_important:
-    $ref: './paths/beranda-view-important.yaml'
+    $ref: "./paths/beranda-view-important.yaml"
   /beranda/beranda/view_buku:
-    $ref: './paths/beranda-view-buku.yaml'
+    $ref: "./paths/beranda-view-buku.yaml"
   /akademik/data_mahasiswa/:
-    $ref: './paths/data-mahasiswa-index.yaml'
+    $ref: "./paths/data-mahasiswa-index.yaml"
   /akademik/data_mahasiswa/view:
-    $ref: './paths/data-mahasiswa-view.yaml'
+    $ref: "./paths/data-mahasiswa-view.yaml"
   /akademik/data_mahasiswa/pddikti_krs:
-    $ref: './paths/data-mahasiswa-pddikti-krs.yaml'
+    $ref: "./paths/data-mahasiswa-pddikti-krs.yaml"
   /akademik/data_mahasiswa/pddikti_biodata:
-    $ref: './paths/data-mahasiswa-pddikti-biodata.yaml'
+    $ref: "./paths/data-mahasiswa-pddikti-biodata.yaml"
   /akademik/data_mahasiswa/dokumen:
-    $ref: './paths/data-mahasiswa-dokumen.yaml'
+    $ref: "./paths/data-mahasiswa-dokumen.yaml"
   /akademik/mhs_krs/:
-    $ref: './paths/mhs-krs-index.yaml'
+    $ref: "./paths/mhs-krs-index.yaml"
   /akademik/mhs_krs/view:
-    $ref: './paths/mhs-krs-view.yaml'
+    $ref: "./paths/mhs-krs-view.yaml"
   /akademik/mhs_khs/:
-    $ref: './paths/mhs-khs-index.yaml'
+    $ref: "./paths/mhs-khs-index.yaml"
   /akademik/mhs_khs/view:
-    $ref: './paths/mhs-khs-view.yaml'
+    $ref: "./paths/mhs-khs-view.yaml"
   /akademik/mhs_khs/content/{token}:
-    $ref: './paths/mhs-khs-content.yaml'
+    $ref: "./paths/mhs-khs-content.yaml"
   /akademik/mhs_jadwal_kuliah/view:
-    $ref: './paths/mhs-jadwal-kuliah-view.yaml'
+    $ref: "./paths/mhs-jadwal-kuliah-view.yaml"
   /akademik/mhs_jadwal_kuliah/content_mingguan/{token}:
-    $ref: './paths/mhs-jadwal-kuliah-content-mingguan.yaml'
+    $ref: "./paths/mhs-jadwal-kuliah-content-mingguan.yaml"
   /akademik/mhs_kehadiran/:
-    $ref: './paths/mhs-kehadiran-index.yaml'
+    $ref: "./paths/mhs-kehadiran-index.yaml"
   /akademik/mhs_kehadiran/view:
-    $ref: './paths/mhs-kehadiran-view.yaml'
+    $ref: "./paths/mhs-kehadiran-view.yaml"
   /akademik/mhs_kehadiran/content/{token}:
-    $ref: './paths/mhs-kehadiran-content.yaml'
+    $ref: "./paths/mhs-kehadiran-content.yaml"
   /akademik/mhs_kehadiran/detail/{token}:
-    $ref: './paths/mhs-kehadiran-detail.yaml'
+    $ref: "./paths/mhs-kehadiran-detail.yaml"
   /akademik/mhs_jadwal_ujian/view:
-    $ref: './paths/mhs-jadwal-ujian-view.yaml'
+    $ref: "./paths/mhs-jadwal-ujian-view.yaml"
   /akademik/mhs_jadwal_ujian/content/{token}:
-    $ref: './paths/mhs-jadwal-ujian-content.yaml'
+    $ref: "./paths/mhs-jadwal-ujian-content.yaml"
   /akademik/mhs_transkrip_sementara/view:
-    $ref: './paths/mhs-transkrip-sementara-view.yaml'
+    $ref: "./paths/mhs-transkrip-sementara-view.yaml"
 components:
   securitySchemes:
     sessionCookie:
-      $ref: './components/securitySchemes.yaml#/sessionCookie'
+      $ref: "./components/securitySchemes.yaml#/sessionCookie"
   schemas:
     HtmlBody:
-      $ref: './components/schemas/HtmlBody.yaml'
+      $ref: "./components/schemas/HtmlBody.yaml"

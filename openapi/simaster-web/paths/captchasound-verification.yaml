@@ -6,18 +6,18 @@ get:
     Returns the sound-CAPTCHA challenge page. The page HTML carries the
     `simasterUGM_token` CSRF field that the verification POST echoes back.
   security: []
-  x-provenance: 'HAR capture 2026-11-11, recorded in issue #52'
+  x-provenance: "HAR capture 2026-11-11, recorded in issue #52"
   x-status: unverified
   x-live-tested: true
   responses:
-    '200':
+    "200":
       description: CAPTCHA challenge page (HTML).
       content:
         text/html:
           schema:
-            $ref: '../components/schemas/HtmlBody.yaml'
+            $ref: "../components/schemas/HtmlBody.yaml"
     default:
-      $ref: '../components/responses/UnexpectedError.yaml'
+      $ref: "../components/responses/UnexpectedError.yaml"
 post:
   operationId: captchaVerificationSubmit
   tags: [auth]
@@ -37,7 +37,7 @@ post:
     challenge to a temporary file, opens it in a local viewer, and prompts
     the user at the terminal.
   security: []
-  x-provenance: 'HAR captures 2026-11-11, recorded in issue #52'
+  x-provenance: "HAR captures 2026-11-11, recorded in issue #52"
   x-status: unverified
   x-live-tested: true
   requestBody:
@@ -55,7 +55,7 @@ post:
               description: The classified or human-solved CAPTCHA answer.
           required: [simasterUGM_token, captcha]
   responses:
-    '302':
+    "302":
       description: |
         Success. Redirects to `/beranda/beranda/`, which redirects to
         `/beranda/beranda/view` (the dashboard shell).
@@ -69,4 +69,4 @@ post:
       content:
         text/html:
           schema:
-            $ref: '../components/schemas/HtmlBody.yaml'
+            $ref: "../components/schemas/HtmlBody.yaml"

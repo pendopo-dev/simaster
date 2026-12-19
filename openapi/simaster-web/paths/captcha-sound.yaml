@@ -7,7 +7,7 @@ get:
     twice per login (reload before solving). Cache-busted with a `_` query
     parameter by the portal frontend.
   security: []
-  x-provenance: 'HAR captures 2026-11-11, recorded in issue #52'
+  x-provenance: "HAR captures 2026-11-11, recorded in issue #52"
   x-status: unverified
   x-live-tested: true
   parameters:
@@ -17,10 +17,10 @@ get:
       description: Cache-buster timestamp added by the portal frontend.
       schema: { type: string }
   responses:
-    '200':
+    "200":
       description: Audio asset.
       content:
         audio/*:
           schema: { type: string, format: binary }
     default:
-      $ref: '../components/responses/UnexpectedError.yaml'
+      $ref: "../components/responses/UnexpectedError.yaml"
