@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use clap::Args;
@@ -87,18 +88,19 @@ pub fn run(json: bool) -> Result<(), Error> {
         return output::print_json(&envelope);
     }
 
-    println!("simaster doctor");
-    println!("version: {}", env!("CARGO_PKG_VERSION"));
-    println!("os: {}", std::env::consts::OS);
-    println!("arch: {}", std::env::consts::ARCH);
-    println!("config_dir: {config_dir_display}");
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "simaster doctor")?;
+    writeln!(out, "version: {}", env!("CARGO_PKG_VERSION"))?;
+    writeln!(out, "os: {}", std::env::consts::OS)?;
+    writeln!(out, "arch: {}", std::env::consts::ARCH)?;
+    writeln!(out, "config_dir: {config_dir_display}")?;
     match auth.provider.as_deref() {
-        Some(provider) => println!("auth: {} ({provider})", auth.status),
-        None => println!("auth: {}", auth.status),
+        Some(provider) => writeln!(out, "auth: {} ({provider})", auth.status)?,
+        None => writeln!(out, "auth: {}", auth.status)?,
     }
-    println!("checks:");
+    writeln!(out, "checks:")?;
     for check in &checks {
-        println!("  {:7} {}: {}", check.status, check.name, check.detail);
+        writeln!(out, "  {:7} {}: {}", check.status, check.name, check.detail)?;
     }
 
     Ok(())

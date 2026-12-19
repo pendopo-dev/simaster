@@ -25,6 +25,16 @@ impl Error {
         }
     }
 
+    /// Whether stdout was closed early, as when the output is piped into `head`.
+    pub fn is_broken_pipe(&self) -> bool {
+        let kind = match self {
+            Self::Io(err) => Some(err.kind()),
+            Self::Json(err) => err.io_error_kind(),
+            _ => None,
+        };
+        kind == Some(std::io::ErrorKind::BrokenPipe)
+    }
+
     pub fn message(&self) -> String {
         match self {
             Self::Core(simaster::Error::Required) => {

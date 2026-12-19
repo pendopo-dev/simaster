@@ -28,6 +28,8 @@ fn main() -> ExitCode {
     init_tracing(cli.verbose);
     match cli::run(cli) {
         Ok(()) => ExitCode::SUCCESS,
+        // The reader stopped early; the output it read is complete, so exit quietly.
+        Err(error) if error.is_broken_pipe() => ExitCode::SUCCESS,
         Err(error) => {
             if json {
                 let envelope = ErrorEnvelope {

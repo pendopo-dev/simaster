@@ -1,3 +1,5 @@
+use std::io::Write;
+
 use clap::{Args, Subcommand};
 use simaster::{
     auth::web::Web,
@@ -25,8 +27,7 @@ pub fn run_whoami(json: bool) -> Result<(), Error> {
     if json {
         output::print_json(&output::envelope(identity, "web", Vec::new()))
     } else {
-        print_identity(&identity);
-        Ok(())
+        print_identity(&identity)
     }
 }
 
@@ -38,41 +39,44 @@ pub fn run(profile_cmd: &Profile, json: bool) -> Result<(), Error> {
             if json {
                 output::print_json(&output::envelope(user_profile, "web", Vec::new()))
             } else {
-                print_profile(&user_profile);
-                Ok(())
+                print_profile(&user_profile)
             }
         }
     }
 }
 
-fn print_identity(identity: &Identity) {
-    println!("Username: {}", identity.username);
-    println!("Name:     {}", identity.name);
-    println!("Email:    {}", identity.email);
+fn print_identity(identity: &Identity) -> Result<(), Error> {
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "Username: {}", identity.username)?;
+    writeln!(out, "Name:     {}", identity.name)?;
+    writeln!(out, "Email:    {}", identity.email)?;
+    Ok(())
 }
 
-fn print_profile(profile: &UserProfile) {
-    println!("Username:    {}", profile.username);
-    println!("Name:        {}", profile.name);
-    println!("Email:       {}", profile.email);
+fn print_profile(profile: &UserProfile) -> Result<(), Error> {
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "Username:    {}", profile.username)?;
+    writeln!(out, "Name:        {}", profile.name)?;
+    writeln!(out, "Email:       {}", profile.email)?;
     if let Some(birth_place) = &profile.birth_place {
-        println!("Birth place: {birth_place}");
+        writeln!(out, "Birth place: {birth_place}")?;
     }
     if let Some(birth_date) = &profile.birth_date {
-        println!("Birth date:  {birth_date}");
+        writeln!(out, "Birth date:  {birth_date}")?;
     }
     if let Some(gender) = &profile.gender {
-        println!("Gender:      {gender}");
+        writeln!(out, "Gender:      {gender}")?;
     }
     if let Some(religion) = &profile.religion {
-        println!("Religion:    {religion}");
+        writeln!(out, "Religion:    {religion}")?;
     }
     if let Some(country) = &profile.country {
-        println!("Country:     {country}");
+        writeln!(out, "Country:     {country}")?;
     }
     if let Some(phone) = &profile.phone {
-        println!("Phone:       {phone}");
+        writeln!(out, "Phone:       {phone}")?;
     }
+    Ok(())
 }
 
 #[cfg(test)]

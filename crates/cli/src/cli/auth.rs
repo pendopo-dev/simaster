@@ -52,8 +52,7 @@ pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
             if json {
                 print_data(serde_json::json!({"removed": removed}), "local")
             } else {
-                println!("Local session cleared.");
-                Ok(())
+                output::print_text("Local session cleared.\n")
             }
         }
     }
@@ -149,11 +148,10 @@ fn print_status(username: Option<&str>, source: &'static str, json: bool) -> Res
         );
     }
 
-    match username {
-        Some(account) => println!("Session: signed in (web)\nAccount: {account}"),
-        None => println!("Session: signed out"),
-    }
-    Ok(())
+    output::print_text(match username {
+        Some(account) => format!("Session: signed in (web)\nAccount: {account}\n"),
+        None => "Session: signed out\n".to_owned(),
+    })
 }
 
 fn print_data(data: impl Serialize, source: &'static str) -> Result<(), Error> {

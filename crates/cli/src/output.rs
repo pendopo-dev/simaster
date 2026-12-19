@@ -50,3 +50,8 @@ pub fn print_json<T: Serialize>(value: &T) -> Result<(), Error> {
     writeln!(handle)?;
     Ok(())
 }
+
+pub fn print_text(text: impl AsRef<[u8]>) -> Result<(), Error> {
+    std::io::stdout().lock().write_all(text.as_ref())?;
+    Ok(())
+}

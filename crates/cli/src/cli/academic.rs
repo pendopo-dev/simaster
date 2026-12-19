@@ -167,8 +167,7 @@ fn print_response<T: Serialize>(
     if json {
         output::print_json(&output::envelope(data, "web", Vec::new()))
     } else {
-        print!("{}", format(&data));
-        Ok(())
+        output::print_text(format(&data))
     }
 }
 
