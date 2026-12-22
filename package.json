@@ -11,6 +11,6 @@
   },
   "devDependencies": {
     "@redocly/cli": "2.77.0",
-    "jscpd": "5.4.3"
+    "jscpd": "5.4.4"
   }
 }
