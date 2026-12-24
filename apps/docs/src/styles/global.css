@@ -2,6 +2,70 @@
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
 
+/* Warm paper, ink, and square corners, with the navy and orange of the logo. */
+@theme inline {
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-dm-mono);
+  --font-heading: var(--font-host-grotesk);
+}
+
+@theme {
+  --radius-md: 0.25rem;
+  --radius-lg: 0.25rem;
+  --radius-xl: 0.375rem;
+  --radius-2xl: 0.375rem;
+
+  --color-fd-background: #fdfcf8;
+  --color-fd-foreground: #1a1a1f;
+  --color-fd-muted: #f4f2ec;
+  --color-fd-muted-foreground: #63625f;
+  --color-fd-popover: #fdfcf8;
+  --color-fd-popover-foreground: #1a1a1f;
+  --color-fd-card: #f5f3ed;
+  --color-fd-card-foreground: #1a1a1f;
+  --color-fd-border: #e4e2da;
+  --color-fd-primary: #12355b;
+  --color-fd-primary-foreground: #fdfcf8;
+  --color-fd-secondary: #efede6;
+  --color-fd-secondary-foreground: #1a1a1f;
+  --color-fd-accent: #e9e6dd;
+  --color-fd-accent-foreground: #1a1a1f;
+  --color-fd-ring: #c9760a;
+
+  --color-pixel-1: #fbe3b8;
+  --color-pixel-2: #f5a42a;
+  --color-pixel-3: #12355b;
+}
+
+/* The callout reads this one from an inline style, so Tailwind must not drop it. */
+@theme static {
+  --color-fd-info: #c9760a;
+}
+
+.dark {
+  --color-fd-background: #131316;
+  --color-fd-foreground: #eeece6;
+  --color-fd-muted: #1e1e22;
+  --color-fd-muted-foreground: #a5a39d;
+  --color-fd-popover: #1a1a1e;
+  --color-fd-popover-foreground: #eeece6;
+  --color-fd-card: #1a1a1e;
+  --color-fd-card-foreground: #eeece6;
+  --color-fd-border: #2e2e34;
+  --color-fd-primary: #f8b550;
+  --color-fd-primary-foreground: #131316;
+  --color-fd-secondary: #222227;
+  --color-fd-secondary-foreground: #eeece6;
+  --color-fd-accent: #2a2a30;
+  --color-fd-accent-foreground: #eeece6;
+  --color-fd-ring: #f8b550;
+  --color-fd-info: #f8b550;
+
+  --color-pixel-1: #3d2e17;
+  --color-pixel-2: #f5a42a;
+  --color-pixel-3: #2c5d92;
+}
+
 html {
   scrollbar-gutter: stable;
 }
@@ -9,4 +73,68 @@ html {
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
+}
+
+#nd-page :is(h1, h2, h3, h4),
+#nd-nav,
+#nd-subnav,
+#toc-title {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+#nd-page :is(h1, h2, h3, h4) {
+  font-weight: 500;
+}
+
+#nd-page h1 {
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+#nd-page .prose h2 {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+#nd-page .prose h3 {
+  font-size: 1.375rem;
+}
+
+#nd-page .prose ul > li::marker {
+  content: "▪  ";
+  color: var(--color-fd-ring);
+}
+
+#nd-page .prose a:not([data-card]) {
+  color: var(--color-fd-primary);
+  text-decoration-color: var(--color-fd-ring);
+}
+
+@media (width >= 48rem) {
+  #nd-sidebar {
+    background-color: var(--color-fd-card);
+    border-inline-end: 1px solid var(--color-fd-border);
+  }
+}
+
+/* The search box is a pill on the landing page and square in the docs. */
+[data-search-full] {
+  border-radius: var(--radius-lg);
+}
+
+/* Every callout is a plain note, so its colored edge says nothing. */
+#nd-page .prose div[role="none"] {
+  display: none;
+}
+
+/* Keep options like `--dry-run` in one piece. */
+#nd-page .prose :not(pre) > code {
+  white-space: nowrap;
+}
+
+#nd-sidebar a[data-active="true"] {
+  background-color: var(--color-fd-accent);
+  color: var(--color-fd-foreground);
 }

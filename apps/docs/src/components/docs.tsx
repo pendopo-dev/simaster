@@ -3,14 +3,14 @@ import {
   useFumadocsLoader,
 } from "fumadocs-core/source/client";
 import type { TOCItemType } from "fumadocs-core/toc";
-import { DocsLayout } from "fumadocs-ui/layouts/docs";
+import { DocsLayout } from "fumadocs-ui/layouts/notebook";
 import {
   DocsDescription,
   DocsPage,
   DocsTitle,
   MarkdownCopyButton,
   ViewOptionsPopover,
-} from "fumadocs-ui/layouts/docs/page";
+} from "fumadocs-ui/layouts/notebook/page";
 import { Provider, type ProviderProps } from "@/components/provider";
 import { baseOptions } from "@/lib/layout.shared";
 
@@ -37,10 +37,11 @@ export function Docs({
   ...props
 }: DocsProps) {
   const data = useFumadocsLoader({ tree });
+  const { nav, ...options } = baseOptions();
 
   return (
     <Provider {...props}>
-      <DocsLayout {...baseOptions()} tree={data.tree}>
+      <DocsLayout {...options} nav={{ ...nav, mode: "top" }} tree={data.tree}>
         <DocsPage toc={toc}>
           <DocsTitle>{title}</DocsTitle>
           <DocsDescription>{description}</DocsDescription>

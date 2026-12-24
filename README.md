@@ -5,7 +5,7 @@ agent-friendly. Built for students who prefer the shell, scripts, and AI agents
 over a web UI.
 
 **Status: pre-alpha.** There is no released binary yet. Offline diagnostics,
-shell completions, web login, identity/profile (`whoami`, `profile show`), and
+shell completions, web sign-in, identity/profile (`whoami`, `profile show`), and
 read-only academic data commands (`schedule`, `grades`, `attendance`,
 `transcript`, `exams`) are available.
 
@@ -25,15 +25,7 @@ read-only academic data commands (`schedule`, `grades`, `attendance`,
 
 ## Install
 
-Prebuilt binaries for Linux, macOS, and Windows are attached to tagged
-[GitHub Releases](https://github.com/pendopo-dev/simaster/releases) (with
-`SHA256SUMS.txt` and `cargo-binstall` metadata):
-
-```bash
-cargo binstall --git https://github.com/pendopo-dev/simaster
-```
-
-Or build from source (requires Rust 1.92+, edition 2024):
+There is no prebuilt binary yet. Build from source with Rust 1.92 or later:
 
 ```bash
 cargo install --git https://github.com/pendopo-dev/simaster
