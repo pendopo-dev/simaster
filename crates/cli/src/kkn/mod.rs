@@ -269,17 +269,14 @@ pub fn draft_activity(
 ) -> Result<Draft, Error> {
     let mut form = web::fetch_activity_form(web, target)?;
     if input.budget.is_some() {
-        let sources = match target {
-            ActivityTarget::New(_) => 0,
-            ActivityTarget::Existing { .. } => form.count(web::BUDGET),
-        };
-        if sources > 1 {
+        let is_new = matches!(target, ActivityTarget::New(_));
+        if !is_new && form.count(web::BUDGET) > 1 {
             return Err(Error::InvalidInput(
                 "this activity has several funding sources; change its budget on the SIMASTER website"
                     .to_owned(),
             ));
         }
-        if sources == 0 {
+        if is_new || form.get(web::FUNDING_SOURCE).is_none_or(str::is_empty) {
             form.replace(
                 web::FUNDING_SOURCE,
                 vec![web::FUNDING_SOURCE_UGM.to_owned()],
