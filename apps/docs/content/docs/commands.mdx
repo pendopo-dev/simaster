@@ -22,9 +22,26 @@ Commands follow a `simaster <noun> <verb>` pattern, like `simaster grades list`.
 | `simaster attendance show <course-code>` | Show attendance for each meeting of one course.                     |
 | `simaster transcript show`               | Show your provisional transcript across all semesters.              |
 | `simaster exams list`                    | List your midterm (UTS) and final (UAS) exams.                      |
-| `simaster kkn ...`                       | Manage your KKN logbook and attendance. See [KKN](./kkn.mdx).       |
 | `simaster doctor`                        | Check your local setup and sign-in without going online.            |
 | `simaster completions <shell>`           | Print a shell completion script.                                    |
+
+### KKN
+
+See [KKN](./kkn/index.mdx) for setup and examples.
+
+| Command                                    | Description                                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `simaster kkn check-in [USER...]`          | [Check in](./kkn/check-in.mdx) yourself, some groupmates, or everyone with `--all`.     |
+| `simaster kkn status [USER...]`            | Show who has checked in.                                                                |
+| `simaster kkn attend <ref...>`             | [Record attendance](./kkn/logbook.mdx#record-attendance). Or pass `--today` or `--due`. |
+| `simaster kkn logbook`                     | Show your programs, entries, and activities.                                            |
+| `simaster kkn hours`                       | Show your recorded hours.                                                               |
+| `simaster kkn members <ref>`               | List the groupmates you can add to an entry.                                            |
+| `simaster kkn entry add <program>`         | [Add an entry](./kkn/logbook.mdx#add-entries).                                          |
+| `simaster kkn entry edit <entry>`          | Change an entry.                                                                        |
+| `simaster kkn activity add <entry>`        | [Add an activity](./kkn/logbook.mdx#add-activities).                                    |
+| `simaster kkn activity edit <activity>`    | Change an activity.                                                                     |
+| `simaster kkn report --format <html\|ics>` | [Make a report](./kkn/logbook.mdx#make-a-report).                                       |
 
 ## Global options
 

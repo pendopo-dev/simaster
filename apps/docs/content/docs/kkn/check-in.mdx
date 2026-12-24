@@ -1,0 +1,128 @@
+---
+title: Check in
+description: Check in yourself or your whole KKN group at a checkpoint, and see who is still missing.
+---
+
+One person can check in the whole group. Only that person signs in. Groupmates don't share their passwords.
+
+<Callout title="Good to know">
+  Only check in people who have given you their consent and are at the site.
+</Callout>
+
+Before the first check-in, [save your sites](#save-your-sites) and set your [UGM ID client](#ugm-id-client).
+
+## Check in yourself
+
+```bash title="Terminal"
+simaster kkn check-in --allow-write
+```
+
+simaster shows the username, checkpoint, and coordinates, then asks before sending:
+
+```text title="Output"
+Check in, signed in as alice.ugm:
+  alice.ugm  desa_a  checkpoint 11111 at -7.93, 110.27
+Send this to SIMASTER? [y/N] y
+Checked in: alice.ugm (Desa A at 2026-07-02 08:00)
+```
+
+## Check in your group
+
+```bash title="Terminal"
+# Some groupmates
+simaster kkn check-in alice.ugm bob.ugm --allow-write
+
+# Everyone in your saved sites
+simaster kkn check-in --all --allow-write
+```
+
+If you name people, only they are checked in, so add your own username to include yourself.
+
+Students who are already checked in are skipped, so you can run it again when someone arrives late:
+
+```text title="Output"
+Already checked in: alice.ugm (Desa A at 2026-07-02 08:00)
+Checked in: bob.ugm (Desa B at 2026-07-02 08:10)
+```
+
+## See who has checked in
+
+```bash title="Terminal"
+simaster kkn status                    # yourself
+simaster kkn status alice.ugm bob.ugm  # some groupmates
+simaster kkn status --all              # everyone in your saved sites
+```
+
+```text title="Output"
+USERNAME   STATUS          CHECKPOINT  CHECKED IN
+alice.ugm  checked in      Desa A      2026-07-02 08:00
+bob.ugm    not checked in  -           -
+```
+
+To list only the people who are still missing:
+
+```bash title="Terminal"
+simaster kkn status --all --json | jq -r '.data[] | select(.status != "checked_in") | .username'
+```
+
+## Save your sites
+
+Create `kkn.json` in the simaster config directory, for example `~/.config/simaster/kkn.json` on Linux. Run `simaster doctor` to see where the directory is.
+
+```json title="kkn.json"
+{
+  "locations": {
+    "desa_a": { "checkpoint": 11111, "latitude": -7.93, "longitude": 110.27 },
+    "desa_b": { "checkpoint": 22222, "latitude": -7.95, "longitude": 110.3 }
+  },
+  "users": {
+    "alice.ugm": "desa_a",
+    "bob.ugm": "desa_a",
+    "charlie.ugm": "desa_b"
+  },
+  "default_location": "desa_a"
+}
+```
+
+| Key                | Description                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `locations`        | Your sites. Pick any names. `checkpoint` is the number in the QR code at the site.                         |
+| `users`            | The site of each person. `--all` means everyone listed here.                                               |
+| `default_location` | Optional. The site for anyone missing from `users`. Without it, the command stops before sending anything. |
+
+Check the file without contacting SIMASTER:
+
+```bash title="Terminal"
+simaster kkn check-in --all --dry-run
+```
+
+To use a checkpoint once without saving it, pass all three options. They don't work with `--all`:
+
+```bash title="Terminal"
+simaster kkn check-in --checkpoint 12345 --latitude -7.93 --longitude 110.27 --allow-write
+```
+
+## UGM ID client
+
+`kkn status` and `kkn check-in` use a different SIMASTER service that needs a UGM ID client. simaster doesn't include one. Set your own in the environment:
+
+```bash title="Terminal"
+export SIMASTER_CLIENT_ID=...
+export SIMASTER_CLIENT_SECRET=...
+export SIMASTER_REDIRECT_URI=...
+```
+
+simaster signs in with `--username`, your signed-in account, or the account whose password you saved. It asks for your UGM password each time, unless you [saved it](../authentication.mdx#save-your-password). It approves that client's access to your account and forgets the token when it exits.
+
+The client asks for broad access, including changes to your account data. Only use a client you trust.
+
+## If something goes wrong
+
+| What you see                        | What to do                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `not found` in `kkn status`         | SIMASTER doesn't recognize the username. Check the spelling.                                          |
+| `no saved KKN sites`                | [Create `kkn.json`](#save-your-sites) at the path in the message.                                     |
+| `SIMASTER_CLIENT_ID is not set`     | Set your [UGM ID client](#ugm-id-client).                                                             |
+| `did not accept the saved password` | Run `simaster auth login --save-password` again.                                                      |
+| Some people failed                  | The rest of the group is still checked in. The error lists who succeeded and who failed.              |
+| The connection dropped partway      | The run stops, and the error names the person who is uncertain. Run `kkn status` before trying again. |

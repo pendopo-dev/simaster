@@ -3,7 +3,7 @@ title: Getting started
 description: Install simaster and read your SIMASTER data from the terminal.
 ---
 
-simaster is an unofficial command-line tool for SIMASTER UGM. It reads your profile, class schedule, grades, attendance, transcript, and exam schedule, and prints them as tables or JSON.
+simaster is an unofficial command-line tool for SIMASTER UGM. It reads your profile, class schedule, grades, attendance, transcript, and exam schedule, and prints them as tables or JSON. For KKN, it also checks in your group, records attendance, and fills in your logbook.
 
 <Callout>
   simaster is not affiliated with or endorsed by Universitas Gadjah Mada. Use it
@@ -49,6 +49,16 @@ Add `--json` to any command to get output you can pipe into other tools:
 ```bash title="Terminal"
 simaster grades list --json | jq '.data[] | select(.grade == null)'
 ```
+
+## Manage your KKN
+
+```bash title="Terminal"
+simaster kkn check-in --all --allow-write
+simaster kkn attend --today --allow-write
+simaster kkn logbook
+```
+
+These check in your whole group, record attendance for today's activities, and show your logbook. See [KKN](./kkn/index.mdx) to set it up.
 
 ## Shell completions
 

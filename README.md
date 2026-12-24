@@ -50,6 +50,15 @@ simaster --version
 `doctor` runs offline. Sign in with `simaster auth login`, then try
 `simaster schedule today`.
 
+For KKN, check in your whole group and record attendance for today's activities:
+
+```bash
+simaster kkn check-in --all --allow-write
+simaster kkn attend --today --allow-write
+```
+
+Set it up with the [KKN guide](https://pendopo-dev.github.io/simaster/docs/kkn).
+
 ## Documentation
 
 Read the docs at <https://pendopo-dev.github.io/simaster/docs>. They cover
