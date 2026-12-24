@@ -1,0 +1,135 @@
+---
+title: Logbook
+description: Read your KKN logbook, add entries and activities, record attendance, and make a report.
+---
+
+Logbook commands work with your own KKN-PPM logbook. [Sign in](../authentication.mdx) first.
+
+A **program** contains **entries**, and an entry contains **activities**. You record attendance on activities.
+
+## Read your logbook
+
+```bash title="Terminal"
+simaster kkn logbook
+```
+
+```text title="Output"
+1  Pemetaan Potensi Desa
+  1.1  2026-07-02  Survei Lapangan
+    1.1.1   2026-07-02 07:00-08:30   1h30m  Sudah Presensi   Rapat (tim peta)
+    1.1.2   2026-07-03 09:00-10:30   1h30m  Belum Presensi   Wawancara Warga
+Assisted
+  a1  2026-07-03  Kelas Digital (Mahasiswa Dua)
+    a1.1    2026-07-03 13:00-15:00   2h00m  Persetujuan DPL  Pendampingan
+```
+
+The number in front of each line is its ref. Other commands take these refs:
+
+| Ref     | Means                                                       |
+| ------- | ----------------------------------------------------------- |
+| `1`     | Your first program                                          |
+| `1.2`   | The second entry of that program                            |
+| `1.2.3` | The third activity of that entry                            |
+| `a1.2`  | The second activity of the first entry you assist (_bantu_) |
+
+Refs are positions. They can change when you or a groupmate adds, removes, or reschedules something, so run `logbook` again before a write.
+
+## Count your hours
+
+```bash title="Terminal"
+simaster kkn hours
+```
+
+```text title="Output"
+PROGRAMS  ATTENDED  DPL APPROVED  UNATTENDED
+Own          1h30m         0h00m       1h30m
+Assisted     0h00m         2h00m       0h00m
+```
+
+`DPL APPROVED` counts activities that SIMASTER marks `Persetujuan DPL`: your DPL approved them, and there is no recorded attendance.
+
+## Add entries
+
+Every command below changes data in SIMASTER, so it needs `--allow-write`. It shows the change and asks before sending it. See [Changing data](./index.mdx#changing-data).
+
+```bash title="Terminal"
+simaster kkn members 1
+simaster kkn entry add 1 --title "Survei lapangan" --date 2026-07-02 \
+  --latitude -7.93 --longitude 110.27 --member 26/000001/PA/00001 --allow-write
+```
+
+`members` lists the groupmates you can pass to `--member`. Repeat `--member` to add more than one. The list comes from SIMASTER's entry form, so it isn't available when a program is closed for new entries.
+
+To change an entry, pass only the fields you want to change. `--member` replaces the current list:
+
+```bash title="Terminal"
+simaster kkn entry edit 1.2 --title "Survei ulang" --allow-write
+```
+
+## Add activities
+
+```bash title="Terminal"
+simaster kkn activity add 1.2 --title "Wawancara warga" \
+  --starts-at 2026-07-02T09:00 --duration 90 --participants 20 \
+  --description "Wawancara dengan warga" --result "Data terkumpul" --allow-write
+```
+
+| Option           | Description                                           |
+| ---------------- | ----------------------------------------------------- |
+| `--title`        | Required.                                             |
+| `--starts-at`    | Required. Start time in WIB, like `2026-07-02T09:00`. |
+| `--duration`     | Required. Length in minutes.                          |
+| `--description`  | Required.                                             |
+| `--result`       | Required.                                             |
+| `--audience`     | Who the activity is for. `-` if you leave it out.     |
+| `--participants` | Number of participants. `0` if you leave it out.      |
+| `--budget`       | Funding from UGM, in rupiah. `0` if you leave it out. |
+
+simaster works out the participant-hours value (JOK) for you.
+
+To change an activity, pass only the fields you want to change:
+
+```bash title="Terminal"
+simaster kkn activity edit 1.2.3 --result "20 warga diwawancarai" --allow-write
+```
+
+On `edit`, `--budget` keeps the activity's funding source, or uses UGM if there is none. If it has more than one, change the budget on the SIMASTER website.
+
+## Record attendance
+
+```bash title="Terminal"
+simaster kkn attend --today --allow-write
+```
+
+`--today` picks every activity without attendance that has started today. `--due` also picks the ones from earlier days. Use `--dry-run` to see which ones it picks without recording anything:
+
+```bash title="Terminal"
+simaster kkn attend --today --dry-run
+```
+
+To choose activities yourself, pass their refs:
+
+```bash title="Terminal"
+simaster kkn attend 1.2.3 a1.2 --allow-write
+```
+
+`--today` and `--due` skip activities whose start time simaster can't read, and tell you their refs.
+
+Activities that are already recorded are skipped, so it's safe to run again after a failure. If SIMASTER rejects one activity, simaster still sends the others, then fails with an error that lists both.
+
+simaster uses the coordinates of your [saved site](./check-in.mdx#save-your-sites). To use other coordinates, pass both options:
+
+```bash title="Terminal"
+simaster kkn attend --today --latitude -7.93 --longitude 110.27 --allow-write
+```
+
+Coordinates are sent exactly as written, so only record attendance while you are there.
+
+## Make a report
+
+```bash title="Terminal"
+simaster kkn report --format html > kkn.html
+simaster kkn report --format ics > kkn.ics
+```
+
+The HTML page has your name, your total hours, and every activity. To get a PDF, open it in a browser and print it. The calendar file has only activities with recorded attendance.

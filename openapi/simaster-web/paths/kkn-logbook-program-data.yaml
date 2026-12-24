@@ -1,0 +1,48 @@
+post:
+  operationId: kknLogbookProgramData
+  tags: [kkn]
+  summary: Program list data (JSON).
+  description: |
+    A server-side DataTables request; it changes nothing. It also sends the
+    usual `draw`, `start`, `length`, `search`, and `columns` fields.
+  x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/kkn.py, read 2026-12-24 (issue #87)"
+  x-status: unverified
+  x-live-tested: true
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: Opaque id from the link on the previous page. It can span several path segments. Never record it.
+      schema: { type: string }
+  requestBody:
+    required: true
+    content:
+      application/x-www-form-urlencoded:
+        schema:
+          type: object
+          properties:
+            simasterUGM_token:
+              type: string
+              description: Value of the `simasterUGM_cookie` cookie.
+          required: [simasterUGM_token]
+  responses:
+    "200":
+      description: Programs, and a new CSRF value when it was rotated.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              csrf_value: { type: string }
+              data:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    program_mhs_id: { type: string }
+                    program_mhs_judul: { type: string }
+                    action:
+                      type: string
+                      description: HTML with the `logbook_program_rpp` link.
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

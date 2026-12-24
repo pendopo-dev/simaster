@@ -1,0 +1,12 @@
+{
+  "draw": 1,
+  "csrf_value": "mock-csrf-2",
+  "data": [
+    {
+      "program_mhs_id": "101",
+      "program_mhs_judul": "Pemetaan Potensi Desa",
+      "action": "<a title='Logbook' href='/kkn/kkn/logbook_program_rpp/MOCK/101'>Logbook</a>"
+    },
+    { "program_mhs_id": "102", "program_mhs_judul": "Program Belum Dibuka", "action": "" }
+  ]
+}

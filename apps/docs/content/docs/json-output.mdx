@@ -23,13 +23,13 @@ Every command wraps its result in the same envelope:
 }
 ```
 
-| Field             | Description                                                                             |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `schema_version`  | Increases when a field is removed or changes type. Adding a field doesn't change it.    |
-| `data`            | The result. Its shape depends on the command.                                           |
-| `meta.fetched_at` | When the data was read from SIMASTER, in RFC 3339 UTC. `null` when nothing was fetched. |
-| `meta.source`     | Where the data came from: `web` (SIMASTER) or `local` (your computer).                  |
-| `meta.warnings`   | Warnings as strings. Always present, often empty.                                       |
+| Field             | Description                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `schema_version`  | Increases when a field is removed or changes type. Adding a field doesn't change it.                               |
+| `data`            | The result. Its shape depends on the command.                                                                      |
+| `meta.fetched_at` | When the data was read from SIMASTER, in RFC 3339 UTC. `null` when nothing was fetched.                            |
+| `meta.source`     | Where the data came from: `web` (SIMASTER), `vnext` (the SIMASTER checkpoint service), or `local` (your computer). |
+| `meta.warnings`   | Warnings as strings. Always present, often empty.                                                                  |
 
 Field names and types are stable. Key order is not.
 
@@ -66,8 +66,9 @@ When a command fails with `--json`, stdout stays empty and simaster prints an er
 | `scopes`          | Always an empty array for now          |
 | `expires_at_unix` | Always `null` for now                  |
 | `storage`         | Always `file`                          |
+| `password_saved`  | Whether a password is saved            |
 
-`auth logout` returns `data.removed`, which is `true` when a session was deleted.
+`auth logout` returns `data.removed`, which is `true` when a session or saved password was deleted.
 
 ### `whoami`, `profile show`
 
@@ -133,3 +134,50 @@ One course with the summary fields above, plus `class` and `meetings`. Each meet
 ### `exams list`
 
 An array of exams with `course_code`, `course_name`, `class`, `kind` (`UTS` or `UAS`), `date` (`YYYY-MM-DD`), `time` (`HH:MM-HH:MM`), `room`, and `seat` (can be `null`). Courses without a scheduled exam are left out.
+
+### `kkn logbook`
+
+`programs` is an array of programs with `ref`, `title`, and `entries`. Each entry has `ref`, `title`, `date` (can be `null`), `location`, `editable`, and `activities`.
+
+`assisted` is an array of entries from groupmates' programs. They have `coordinator` instead of `editable`.
+
+Each activity has:
+
+| Field              | Description                                                              |
+| ------------------ | ------------------------------------------------------------------------ |
+| `ref`              | The ref you pass to other commands, like `1.2.3` or `a1.2`               |
+| `title`            | Title                                                                    |
+| `date`             | `YYYY-MM-DD`, or `null`                                                  |
+| `time`             | `HH:MM-HH:MM` in WIB, `HH:MM` when SIMASTER shows no end time, or `null` |
+| `duration_minutes` | Duration in minutes, or `null`                                           |
+| `status`           | The label SIMASTER shows, like `Sudah Presensi`                          |
+| `attended`         | `true` when attendance is recorded                                       |
+| `approved`         | `true` when your DPL approved it without a recorded attendance           |
+| `attendable`       | `true` when SIMASTER offers attendance for it                            |
+| `editable`         | `true` when SIMASTER offers editing for it                               |
+
+### `kkn hours`
+
+`own` and `assisted`, each with `attended_minutes`, `approved_minutes`, and `unattended_minutes`. Activities without a duration count as zero.
+
+### `kkn members`
+
+An array of groupmates with `name`, `nim`, `group`, and `selected`.
+
+### `kkn report`
+
+`format` (`html` or `ics`) and `content`, the whole file as a string.
+
+### `kkn entry`, `kkn activity`
+
+`operation` (like `edit_entry`), `target` (the ref you passed), `dry_run`, and `changes`. Each change has `field`, `previous` (can be `null`), and `value`.
+
+### `kkn attend`
+
+`dry_run`, `location`, `recorded`, and `already_attended`. The last two are arrays with `ref` and `title`. A dry run has `requested` instead of `recorded`.
+
+### `kkn status`, `kkn check-in`
+
+`kkn status` returns an array of accounts with `username`, `status` (`checked_in` or `not_checked_in`), and `session`. `session` is `null` or has `location` and `checked_in_at`, both of which can be `null`.
+
+`kkn check-in` returns `dry_run` and `results`, an array of per-account entries with `username`, `site` (the name in `kkn.json`, or `null`), `checkpoint`, `location`, `status` (`dry_run`, `checked_in`, or `already_checked_in`), and `session`.

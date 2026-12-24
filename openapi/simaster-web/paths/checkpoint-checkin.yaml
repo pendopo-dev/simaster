@@ -1,0 +1,38 @@
+post:
+  operationId: checkpointCheckin
+  tags: [kkn]
+  summary: Check in to a checkpoint.
+  description: |
+    Changes data. An unknown username or checkpoint redirects to a `notfound`
+    portal page instead of answering with an error status.
+  servers:
+    - url: https://api.simaster.ugm.ac.id
+  security:
+    - ugmIdToken: []
+  x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/attendance.py, read 2026-12-24 (issue #87)"
+  x-status: unverified
+  x-live-tested: false
+  parameters:
+    - name: username
+      in: path
+      required: true
+      description: Target UGM username to check in. The gateway accepts other usernames with a valid token.
+      schema: { type: string }
+    - name: checkpoint
+      in: path
+      required: true
+      description: Number in the QR code at the checkpoint.
+      schema: { type: integer }
+    - name: lat
+      in: query
+      required: true
+      schema: { type: number }
+    - name: long
+      in: query
+      required: true
+      schema: { type: number }
+  responses:
+    "200":
+      description: Checked in.
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

@@ -15,6 +15,7 @@ export function baseOptions(): BaseLayoutProps {
     links: [
       { text: "Docs", url: docsRoute },
       { text: "Commands", url: `${docsRoute}/commands` },
+      { text: "KKN", url: `${docsRoute}/kkn` },
       { text: "API", url: openApiRoute, external: true },
     ],
     githubUrl: repoUrl,

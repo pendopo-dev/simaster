@@ -21,12 +21,25 @@ To sign in from a script, pass the username and read the password from stdin:
 printf '%s' "$UGM_PASSWORD" | simaster auth login --username <ugm-username> --password-stdin
 ```
 
+## Save your password
+
+```bash title="Terminal"
+simaster auth login --save-password
+```
+
+simaster signs in and keeps the password on your computer. After that, `auth login`, `kkn status`, and `kkn check-in` stop asking for it. A CAPTCHA still needs your answer.
+
+The password is **not encrypted**. It is in a file only your user can read, but any program you run can read it too. Don't use this on a shared computer.
+
+If you change your UGM password, run the same command again. `simaster auth logout` deletes the saved password.
+
 ## Options
 
 | Option                  | Description                                                        |
 | ----------------------- | ------------------------------------------------------------------ |
 | `--username <USERNAME>` | Your UGM username. Omit it to reuse the saved account or be asked. |
 | `--password-stdin`      | Read the password from stdin instead of asking.                    |
+| `--save-password`       | Keep the password on this computer, unencrypted.                   |
 
 ## Check your session
 
@@ -34,7 +47,7 @@ printf '%s' "$UGM_PASSWORD" | simaster auth login --username <ugm-username> --pa
 simaster auth status
 ```
 
-`auth status` shows who is signed in. It reads the local session file and does not contact SIMASTER.
+`auth status` shows who is signed in and whether a password is saved. It reads local files and does not contact SIMASTER.
 
 ## Sign out
 
@@ -42,12 +55,13 @@ simaster auth status
 simaster auth logout
 ```
 
-This deletes the local session file.
+This deletes the local session and the saved password.
 
 ## Where the session is stored
 
-Sessions are saved under `sessions/` in the simaster config directory, for example `~/.config/simaster/sessions/` on Linux. Run `simaster doctor` to see the exact path. The file is readable only by your user.
+Sessions are saved under `sessions/` in the simaster config directory, for example `~/.config/simaster/sessions/` on Linux. Run `simaster doctor` to see the exact path. A saved password is kept there too. The files are readable only by your user.
 
 <Callout>
-  Never share the session file. Anyone who has it can read your SIMASTER data.
+  Never share the files in `sessions/`. Anyone who has them can act as you in
+  SIMASTER.
 </Callout>

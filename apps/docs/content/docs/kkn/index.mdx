@@ -1,0 +1,94 @@
+---
+title: KKN
+description: Check in your group, record attendance, and fill in your KKN logbook from the terminal.
+---
+
+`simaster kkn` covers the daily work of KKN-PPM:
+
+- [Check in](./check-in.mdx) yourself or your whole group at a checkpoint.
+- [Record attendance](./logbook.mdx#record-attendance) for every activity today with one command.
+- [Fill in your logbook](./logbook.mdx) without clicking through the website.
+- [Make a report](./logbook.mdx#make-a-report) you can print, or a calendar file.
+
+<Callout>
+  Reading your logbook, hours, and reports works with live SIMASTER. Commands
+  that change data have not been tested there yet. Use `--dry-run` first, and
+  check the result on the SIMASTER website.
+</Callout>
+
+## Set up once
+
+### 1. Sign in
+
+```bash title="Terminal"
+simaster auth login --save-password
+```
+
+`--save-password` is optional. It stops check-in from asking for your password every time, but the password is saved [unencrypted](../authentication.mdx#save-your-password).
+
+### 2. Save your site
+
+Create `kkn.json` in the simaster config directory, for example `~/.config/simaster/kkn.json` on Linux:
+
+```json title="kkn.json"
+{
+  "locations": {
+    "desa_a": { "checkpoint": 11111, "latitude": -7.93, "longitude": 110.27 }
+  },
+  "users": {
+    "you.ugm": "desa_a",
+    "alice.ugm": "desa_a"
+  }
+}
+```
+
+Use your own site's numbers. For groups with more than one site, see [Save your sites](./check-in.mdx#save-your-sites).
+
+### 3. Set your UGM ID client
+
+Only `check-in` and `status` need this, and simaster can't give you one. The logbook, hours, reports, and attendance work without it. See [UGM ID client](./check-in.mdx#ugm-id-client).
+
+## Every day
+
+When you are at the site:
+
+```bash title="Terminal"
+simaster kkn check-in --all --allow-write
+simaster kkn status --all
+```
+
+After your activities have started:
+
+```bash title="Terminal"
+simaster kkn attend --today --allow-write
+```
+
+Each command that changes data shows what it will send and asks before sending it.
+
+## Which command do I need?
+
+| I want to                       | Command                                                          |
+| ------------------------------- | ---------------------------------------------------------------- |
+| Check in only myself            | `simaster kkn check-in --allow-write`                            |
+| Check in one groupmate          | `simaster kkn check-in alice.ugm --allow-write`                  |
+| Check in everyone               | `simaster kkn check-in --all --allow-write`                      |
+| See who has checked in          | `simaster kkn status --all`                                      |
+| See my programs and activities  | `simaster kkn logbook`                                           |
+| Record attendance for today     | `simaster kkn attend --today --allow-write`                      |
+| Count my hours                  | `simaster kkn hours`                                             |
+| Add an entry or activity        | [`kkn entry add`, `kkn activity add`](./logbook.mdx#add-entries) |
+| Print my logbook or save as PDF | `simaster kkn report --format html > kkn.html`                   |
+
+## Changing data
+
+Commands that change data in SIMASTER share these options:
+
+| Option          | Description                                                                    |
+| --------------- | ------------------------------------------------------------------------------ |
+| `--allow-write` | Allow the change. Without it, the command stops with exit code `7`.            |
+| `--dry-run`     | Show what would be sent, without sending it. Only `attend` reads your logbook. |
+| `--yes`         | Skip the confirmation. Required with `--json` or without a terminal.           |
+
+## What it doesn't do
+
+Logbook commands (`logbook`, `hours`, `members`, `report`, `entry`, `activity`, `attend`) act only for the signed-in account. Only `status` and `check-in` work for other people. simaster doesn't solve CAPTCHAs or make up locations.

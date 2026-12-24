@@ -645,7 +645,7 @@ fn select_table(scope: ElementRef<'_>, required_headers: &[&str]) -> Result<Pars
     ))
 }
 
-fn cell_lines(el: ElementRef<'_>) -> Vec<String> {
+pub(crate) fn cell_lines(el: ElementRef<'_>) -> Vec<String> {
     el.text()
         .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|line| !line.is_empty())
@@ -683,7 +683,7 @@ fn parse_decimal(raw: &str) -> Option<f64> {
 }
 
 /// Convert `2 Oktober 2024` or `Jumat, 16 Agustus 2024` to `2024-10-02`.
-fn iso_date(raw: &str) -> Result<String, Error> {
+pub(crate) fn iso_date(raw: &str) -> Result<String, Error> {
     let invalid = || Error::Upstream("unexpected date format in SIMASTER web HTML");
     let raw = raw.split_once(", ").map_or(raw, |(_, date)| date);
     let [day, month, year] = raw.split(' ').collect::<Vec<_>>()[..] else {

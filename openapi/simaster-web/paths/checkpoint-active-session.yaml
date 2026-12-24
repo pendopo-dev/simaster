@@ -1,0 +1,43 @@
+get:
+  operationId: checkpointActiveSession
+  tags: [kkn]
+  summary: Current checkpoint session.
+  description: |
+    A student who is not checked in gets a 404 with the detail
+    `ACTIVE_SESSION_NOT_FOUND`, observed on 2026-12-24. The 200 response is
+    prior-art and has not been observed. A missing or null `check_point_log_id`
+    is also read as not checked in.
+  servers:
+    - url: https://api.simaster.ugm.ac.id
+  security:
+    - ugmIdToken: []
+  x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/attendance.py, read 2026-12-24 (issue #87)"
+  x-status: unverified
+  x-live-tested: true
+  parameters:
+    - name: username
+      in: path
+      required: true
+      description: Target UGM username to query. The gateway accepts other usernames with a valid token.
+      schema: { type: string }
+  responses:
+    "200":
+      description: Current session.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              check_point_log_id: {}
+              check_point_nama: { type: string }
+              check_point_log_check_in: { type: string }
+    "404":
+      description: No active session.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              detail: { type: string, const: ACTIVE_SESSION_NOT_FOUND }
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

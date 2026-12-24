@@ -1,5 +1,8 @@
 //! Local SIMASTER web session authentication.
 
+mod browser;
+pub mod oauth;
+pub mod password;
 pub(crate) mod store;
 pub mod web;
 

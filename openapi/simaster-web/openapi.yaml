@@ -19,10 +19,11 @@ info:
       behavior is observed, not guaranteed.
     - `x-live-tested: true` means the behavior was observed in captured
       traffic: user-supplied HAR captures from 2026-11-11, recorded with
-      authorization in issue #52. `x-live-tested: false` marks prior-art
+      authorization in issue #52, or, for KKN reads, an authorized run of this
+      client on 2026-12-24 (issue #87). `x-live-tested: false` marks prior-art
       claims only. Sanitized fixtures and contract tests land with the M3
-      read adapters (issue #40); until then these captures are the only
-      recorded evidence.
+      read adapters (issue #40); until then these are the only recorded
+      evidence.
     - Responses are **HTML fragments, not JSON**. Data extraction requires HTML
       parsing; there is no observed JSON envelope on this surface.
     - Authentication is a CAS v1 login form (`sso.ugm.ac.id`), followed by a
@@ -36,8 +37,8 @@ info:
       5. `POST /ugmfw/signin_simaster/captchasound_verification` — `302` to
          `/beranda/beranda/` on success.
 
-    - Write operations are out of scope for this surface (milestone M5 governs
-      any future writes).
+    - Operations that change data say so in their description. The CLI gates
+      them behind `--allow-write`.
 servers:
   - url: https://simaster.ugm.ac.id
 tags:
@@ -47,6 +48,8 @@ tags:
     description: Dashboard HTML partials.
   - name: akademik
     description: Student academic data pages (HTML).
+  - name: kkn
+    description: KKN logbook pages and forms, and checkpoint check-in.
 security:
   - sessionCookie: []
 paths:
@@ -118,10 +121,26 @@ paths:
     $ref: "./paths/mhs-jadwal-ujian-content.yaml"
   /akademik/mhs_transkrip_sementara/view:
     $ref: "./paths/mhs-transkrip-sementara-view.yaml"
+  /kkn/kkn:
+    $ref: "./paths/kkn-index.yaml"
+  /kkn/kkn/logbook_program/{token}:
+    $ref: "./paths/kkn-logbook-program.yaml"
+  /kkn/kkn/logbook_program_data/{token}:
+    $ref: "./paths/kkn-logbook-program-data.yaml"
+  /kkn/kkn/logbook_program_rpp/{token}:
+    $ref: "./paths/kkn-logbook-program-rpp.yaml"
+  /kkn/kkn/logbook_kegiatan_presensi:
+    $ref: "./paths/kkn-logbook-kegiatan-presensi.yaml"
+  /vnext/v1/checkpoint/get_active_session/{username}:
+    $ref: "./paths/checkpoint-active-session.yaml"
+  /vnext/v1/checkpoint/checkin/{username}/{checkpoint}:
+    $ref: "./paths/checkpoint-checkin.yaml"
 components:
   securitySchemes:
     sessionCookie:
       $ref: "./components/securitySchemes.yaml#/sessionCookie"
+    ugmIdToken:
+      $ref: "./components/securitySchemes.yaml#/ugmIdToken"
   schemas:
     HtmlBody:
       $ref: "./components/schemas/HtmlBody.yaml"

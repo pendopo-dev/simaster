@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod auth;
+pub mod kkn;
 pub mod profile;
 
 use std::path::PathBuf;
@@ -17,23 +18,31 @@ pub fn config_dir() -> Option<PathBuf> {
 /// Typed domain errors returned by SIMASTER library operations.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("browser interaction or MFA is required by CAS")]
+    #[error(
+        "UGM asked for a sign-in step that simaster can't do, such as MFA; sign in on the SIMASTER website, then try again"
+    )]
     BrowserRequired,
     #[error("not signed in")]
     Required,
     #[error("session expired")]
     Expired,
+    #[error("UGM didn't accept the username or password; check them and try again")]
+    CredentialsRejected,
     #[error("{0}")]
     Failed(&'static str),
-    #[error("upstream refused access")]
+    #[error("SIMASTER refused this request for your account")]
     PermissionDenied,
     #[error("{0}")]
     NotImplemented(&'static str),
     #[error("{0}")]
     NotFound(String),
-    #[error("request failed")]
+    #[error("{0}")]
+    InvalidInput(String),
+    #[error("SIMASTER rejected the change: {0}")]
+    Rejected(String),
+    #[error("the connection to SIMASTER failed; check your internet connection")]
     Network,
-    #[error("the upstream service asked the client to slow down")]
+    #[error("too many requests to SIMASTER; wait a few minutes before trying again")]
     RateLimited,
     #[error("{0}")]
     Upstream(&'static str),
@@ -45,12 +54,14 @@ impl Error {
     /// Stable machine-readable error code shared across CLI, MCP, and SDK callers.
     pub fn code(&self) -> &'static str {
         match self {
-            Self::BrowserRequired | Self::Failed(_) => "AUTH_FAILED",
+            Self::BrowserRequired | Self::CredentialsRejected | Self::Failed(_) => "AUTH_FAILED",
             Self::Required => "AUTH_REQUIRED",
             Self::Expired => "AUTH_EXPIRED",
             Self::PermissionDenied => "PERMISSION_DENIED",
             Self::NotImplemented(_) => "NOT_IMPLEMENTED",
             Self::NotFound(_) => "NOT_FOUND",
+            Self::InvalidInput(_) => "INVALID_INPUT",
+            Self::Rejected(_) => "REJECTED",
             Self::Network => "NETWORK",
             Self::RateLimited => "RATE_LIMITED",
             Self::Upstream(_) => "UPSTREAM_CHANGED",

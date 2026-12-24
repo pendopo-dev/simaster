@@ -1,0 +1,27 @@
+get:
+  operationId: kknLogbookProgramRpp
+  tags: [kkn]
+  summary: Logbook of one program.
+  description: |
+    `table#datatables2` holds the entries, each followed by its activities. The
+    `Program Bantu` panel lists assisted programs. `Tambah` and `Ubah` links open
+    forms whose `action` saves an entry or activity. Saving changes data and
+    answers with `status` and `msg` in JSON.
+  x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/kkn.py, read 2026-12-24 (issue #87)"
+  x-status: unverified
+  x-live-tested: true
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: Opaque id from the link on the previous page. It can span several path segments. Never record it.
+      schema: { type: string }
+  responses:
+    "200":
+      description: HTML page.
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

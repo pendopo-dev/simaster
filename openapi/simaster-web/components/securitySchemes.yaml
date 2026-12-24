@@ -9,3 +9,9 @@ sessionCookie:
     `CASPRIVACY`, and `JSESSIONID` on `sso.ugm.ac.id`.
 
     Observed cookie names only; values are never recorded in this repository.
+ugmIdToken:
+  type: http
+  scheme: bearer
+  description: |
+    UGM ID access token for the vNext gateway. The user supplies the OAuth
+    client; none is recorded in this repository.

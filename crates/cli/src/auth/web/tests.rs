@@ -105,7 +105,7 @@ fn web_login_and_reuse_through_direct_or_human_captcha() {
             Ok("human-answer".to_owned())
         })
         .unwrap();
-        web.jar.clear();
+        web.browser.jar.clear();
         assert_eq!(web.reuse(Some("other-user")).unwrap(), None);
         assert_eq!(web.reuse(None).unwrap().as_deref(), Some("mock-student"));
         assert!(web.logout().unwrap());
@@ -196,7 +196,7 @@ fn rejected_captcha_retries_with_fresh_token_and_escalates() {
         })
     })
     .unwrap();
-    web.jar.clear();
+    web.browser.jar.clear();
     assert_eq!(web.reuse(None).unwrap().as_deref(), Some("mock-student"));
     assert!(web.logout().unwrap());
     portal.join().unwrap();
@@ -321,12 +321,7 @@ fn rejected_cas_credentials_fail_as_auth_not_browser_required() {
     );
     portal_thread.join().unwrap();
     cas_thread.join().unwrap();
-    assert!(matches!(
-        result,
-        Err(super::Error::Failed(
-            "UGM CAS returned the sign-in page; check the username and password"
-        ))
-    ));
+    assert!(matches!(result, Err(super::Error::CredentialsRejected)));
 }
 
 #[test]

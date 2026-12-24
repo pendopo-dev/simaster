@@ -175,55 +175,61 @@ fn format_schedule(entries: &[ScheduleEntry]) -> String {
     if entries.is_empty() {
         return "No scheduled classes.\n".to_owned();
     }
-    let mut out = String::from("DAY        TIME         CODE    CLASS  ROOM    COURSE\n");
-    for entry in entries {
-        let _ = writeln!(
-            out,
-            "{:<10} {:<12} {:<7} {:<6} {:<7} {} ({})",
-            entry.day,
-            entry.time,
-            entry.course_code,
-            entry.class,
-            entry.room,
-            entry.course_name,
-            entry.lecturer
-        );
-    }
-    out
+    output::table(
+        ["DAY", "TIME", "CODE", "CLASS", "ROOM", "COURSE"],
+        entries.iter().map(|entry| {
+            [
+                entry.day.clone(),
+                entry.time.clone(),
+                entry.course_code.clone(),
+                entry.class.clone(),
+                entry.room.clone(),
+                format!("{} ({})", entry.course_name, entry.lecturer),
+            ]
+        }),
+    )
 }
 
 fn format_grades(entries: &[GradeEntry]) -> String {
     if entries.is_empty() {
         return "No grades recorded.\n".to_owned();
     }
-    let mut out = String::from("SEMESTER                 CODE       SKS  GRADE  POINT  COURSE\n");
-    for entry in entries {
-        let point = entry
-            .grade_point
-            .map_or_else(|| "-".to_owned(), |value| format!("{value:.2}"));
-        let grade = entry.grade.as_deref().unwrap_or("-");
-        let _ = writeln!(
-            out,
-            "{:<24} {:<10} {:<4} {:<6} {:<6} {}",
-            entry.semester, entry.course_code, entry.credits, grade, point, entry.course_name
-        );
-    }
-    out
+    output::table(
+        ["SEMESTER", "CODE", "SKS", "GRADE", "POINT", "COURSE"],
+        entries.iter().map(|entry| {
+            [
+                entry.semester.clone(),
+                entry.course_code.clone(),
+                entry.credits.to_string(),
+                or_dash(entry.grade.as_deref()),
+                entry
+                    .grade_point
+                    .map_or_else(|| "-".to_owned(), |value| format!("{value:.2}")),
+                entry.course_name.clone(),
+            ]
+        }),
+    )
+}
+
+fn or_dash(value: Option<&str>) -> String {
+    value.unwrap_or("-").to_owned()
 }
 
 fn format_attendance(entries: &[AttendanceEntry]) -> String {
     if entries.is_empty() {
         return "No attendance records.\n".to_owned();
     }
-    let mut out = String::from("CODE    ATTENDED  PERCENT  COURSE\n");
-    for entry in entries {
-        let _ = writeln!(
-            out,
-            "{:<7} {:>2}/{:<6} {:>5.1}%   {}",
-            entry.course_code, entry.attended, entry.total, entry.percentage, entry.course_name
-        );
-    }
-    out
+    output::table(
+        ["CODE", "ATTENDED", "PERCENT", "COURSE"],
+        entries.iter().map(|entry| {
+            [
+                entry.course_code.clone(),
+                format!("{:>2}/{}", entry.attended, entry.total),
+                format!("{:>6}", format!("{:.1}%", entry.percentage)),
+                entry.course_name.clone(),
+            ]
+        }),
+    )
 }
 
 fn format_grade_summary(summary: &GradeSummary) -> String {
@@ -262,44 +268,44 @@ fn format_attendance_detail(detail: &AttendanceDetail) -> String {
         summary.total,
         summary.percentage
     );
-    out.push_str("NO  DATE        TIME         ROOM    STATUS        CHECK-IN  NOTE\n");
-    for meeting in &detail.meetings {
-        let status = match (meeting.status, meeting.method) {
-            (MeetingStatus::Present, Some(CheckInMethod::Qr)) => "present (QR)",
-            (MeetingStatus::Present, Some(CheckInMethod::Lecturer)) => "present (lec)",
-            (MeetingStatus::Present, Some(CheckInMethod::Admin)) => "present (adm)",
-            (MeetingStatus::Present, None) => "present",
-            (MeetingStatus::Excused, _) => "excused",
-            (MeetingStatus::Removed, _) => "removed",
-            (MeetingStatus::NotRecorded, _) => "not recorded",
-        };
-        let _ = writeln!(
-            out,
-            "{:<3} {:<11} {:<12} {:<7} {:<13} {:<9} {}",
-            meeting.meeting,
-            meeting.date,
-            meeting.time,
-            meeting.room,
-            status,
-            meeting.check_in.as_deref().unwrap_or("-"),
-            meeting.note.as_deref().unwrap_or("")
-        );
-    }
+    out.push_str(&output::table(
+        ["NO", "DATE", "TIME", "ROOM", "STATUS", "CHECK-IN", "NOTE"],
+        detail.meetings.iter().map(|meeting| {
+            let status = match (meeting.status, meeting.method) {
+                (MeetingStatus::Present, Some(CheckInMethod::Qr)) => "present (QR)",
+                (MeetingStatus::Present, Some(CheckInMethod::Lecturer)) => "present (lec)",
+                (MeetingStatus::Present, Some(CheckInMethod::Admin)) => "present (adm)",
+                (MeetingStatus::Present, None) => "present",
+                (MeetingStatus::Excused, _) => "excused",
+                (MeetingStatus::Removed, _) => "removed",
+                (MeetingStatus::NotRecorded, _) => "not recorded",
+            };
+            [
+                meeting.meeting.to_string(),
+                meeting.date.clone(),
+                meeting.time.clone(),
+                meeting.room.clone(),
+                status.to_owned(),
+                or_dash(meeting.check_in.as_deref()),
+                meeting.note.clone().unwrap_or_default(),
+            ]
+        }),
+    ));
     out
 }
 
 fn format_transcript(transcript: &api::Transcript) -> String {
-    let mut out = String::from("CODE        SKS  GRADE  COURSE\n");
-    for course in &transcript.courses {
-        let _ = writeln!(
-            out,
-            "{:<11} {:<4} {:<6} {}",
-            course.course_code,
-            course.credits,
-            course.grade.as_deref().unwrap_or("-"),
-            course.course_name
-        );
-    }
+    let mut out = output::table(
+        ["CODE", "SKS", "GRADE", "COURSE"],
+        transcript.courses.iter().map(|course| {
+            [
+                course.course_code.clone(),
+                course.credits.to_string(),
+                or_dash(course.grade.as_deref()),
+                course.course_name.clone(),
+            ]
+        }),
+    );
     match (transcript.ipk, transcript.grade_points, transcript.credits) {
         (Some(ipk), Some(points), Some(credits)) => {
             let _ = writeln!(out, "IPK {ipk:.2} ({points:.2}/{credits} SKS)");
@@ -313,25 +319,24 @@ fn format_exams(entries: &[ExamEntry]) -> String {
     if entries.is_empty() {
         return "No scheduled exams.\n".to_owned();
     }
-    let mut out = String::from("KIND  DATE        TIME         ROOM    SEAT  CODE        COURSE\n");
-    for entry in entries {
-        let kind = match entry.kind {
-            ExamKind::Midterm => "UTS",
-            ExamKind::Final => "UAS",
-        };
-        let _ = writeln!(
-            out,
-            "{:<5} {:<11} {:<12} {:<7} {:<5} {:<11} {}",
-            kind,
-            entry.date,
-            entry.time,
-            entry.room,
-            entry.seat.as_deref().unwrap_or("-"),
-            entry.course_code,
-            entry.course_name
-        );
-    }
-    out
+    output::table(
+        ["KIND", "DATE", "TIME", "ROOM", "SEAT", "CODE", "COURSE"],
+        entries.iter().map(|entry| {
+            let kind = match entry.kind {
+                ExamKind::Midterm => "UTS",
+                ExamKind::Final => "UAS",
+            };
+            [
+                kind.to_owned(),
+                entry.date.clone(),
+                entry.time.clone(),
+                entry.room.clone(),
+                or_dash(entry.seat.as_deref()),
+                entry.course_code.clone(),
+                entry.course_name.clone(),
+            ]
+        }),
+    )
 }
 
 #[cfg(test)]

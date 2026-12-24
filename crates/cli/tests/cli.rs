@@ -19,6 +19,7 @@ fn help_lists_top_level_commands() {
         .stdout(predicate::str::contains("attendance"))
         .stdout(predicate::str::contains("transcript"))
         .stdout(predicate::str::contains("exams"))
+        .stdout(predicate::str::contains("kkn"))
         .stdout(predicate::str::contains("doctor"))
         .stdout(predicate::str::contains("completions"));
 }
@@ -36,6 +37,11 @@ fn read_commands_help_document_exit_codes() {
         &["attendance", "show", "--help"][..],
         &["transcript", "show", "--help"][..],
         &["exams", "list", "--help"][..],
+        &["kkn", "logbook", "--help"][..],
+        &["kkn", "hours", "--help"][..],
+        &["kkn", "members", "--help"][..],
+        &["kkn", "report", "--help"][..],
+        &["kkn", "status", "--help"][..],
     ] {
         simaster()
             .args(args)
@@ -191,4 +197,258 @@ fn auth_login_password_stdin_requires_username_off_tty() {
         .code(1)
         .stdout(predicate::str::is_empty())
         .stderr(predicate::str::contains("--username is required"));
+}
+
+const KKN_WRITES: [&[&str]; 6] = [
+    &[
+        "kkn",
+        "entry",
+        "add",
+        "1",
+        "--title",
+        "T",
+        "--date",
+        "2026-07-02",
+        "--latitude",
+        "-7.9",
+        "--longitude",
+        "110.2",
+    ],
+    &["kkn", "entry", "edit", "1.2", "--title", "T"],
+    &[
+        "kkn",
+        "activity",
+        "add",
+        "1.2",
+        "--title",
+        "T",
+        "--starts-at",
+        "2026-07-02T09:00",
+        "--duration",
+        "60",
+        "--description",
+        "D",
+        "--result",
+        "R",
+    ],
+    &["kkn", "activity", "edit", "1.2.3", "--result", "R"],
+    &[
+        "kkn",
+        "attend",
+        "1.2.3",
+        "a1.1",
+        "--latitude",
+        "-7.9",
+        "--longitude",
+        "110.2",
+    ],
+    &[
+        "kkn",
+        "check-in",
+        "--username",
+        "mock.user",
+        "--checkpoint",
+        "123",
+        "--latitude",
+        "-7.9",
+        "--longitude",
+        "110.2",
+    ],
+];
+
+/// Signed out, so any attempt to reach SIMASTER would fail with `AUTH_REQUIRED` or `CONFIG`.
+fn run_kkn_write(args: &[&str], flags: &[&str]) -> (Option<i32>, serde_json::Value) {
+    let config_home = tempfile::tempdir().expect("tempdir should be created");
+    let output = simaster()
+        .args(args)
+        .args(flags)
+        .arg("--json")
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .env_remove("SIMASTER_CLIENT_ID")
+        .output()
+        .expect("command should run");
+    let document = if output.status.success() {
+        &output.stdout
+    } else {
+        &output.stderr
+    };
+    (
+        output.status.code(),
+        serde_json::from_slice(document).expect("output must be valid JSON"),
+    )
+}
+
+#[test]
+fn kkn_writes_are_refused_without_allow_write_or_confirmation() {
+    for args in KKN_WRITES {
+        let (code, value) = run_kkn_write(args, &["--yes"]);
+        assert_eq!(code, Some(7), "{args:?}");
+        assert_eq!(value["error"]["code"], "WRITE_NOT_ALLOWED");
+
+        let (code, value) = run_kkn_write(args, &["--allow-write"]);
+        assert_eq!(code, Some(1), "{args:?}");
+        assert!(
+            value["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("--yes")
+        );
+    }
+}
+
+#[test]
+fn kkn_dry_run_reports_the_change_without_a_session() {
+    for args in KKN_WRITES {
+        let (code, value) = run_kkn_write(args, &["--dry-run"]);
+        // Attendance reads the logbook to show which activities it would record.
+        if args[1] == "attend" {
+            assert_eq!(value["error"]["code"], "AUTH_REQUIRED");
+            continue;
+        }
+        assert_eq!(code, Some(0), "{args:?}: {value}");
+        assert_eq!(value["data"]["dry_run"], true);
+        assert_eq!(value["meta"]["source"], "local");
+    }
+}
+
+#[test]
+fn kkn_rejects_malformed_refs_and_coordinates() {
+    for args in [
+        &["kkn", "members", "0"][..],
+        &["kkn", "entry", "edit", "1.2"][..],
+        &["kkn", "activity", "edit", "a1.2", "--title", "T"][..],
+        &[
+            "kkn",
+            "activity",
+            "edit",
+            "1.2.3",
+            "--starts-at",
+            "2026-07-02",
+        ][..],
+        &[
+            "kkn",
+            "activity",
+            "edit",
+            "1.2.3",
+            "--starts-at",
+            "2026-07-02T09:00+09:00",
+        ][..],
+        &[
+            "kkn",
+            "attend",
+            "--latitude",
+            "-7.9",
+            "--longitude",
+            "110.2",
+        ][..],
+        &[
+            "kkn",
+            "attend",
+            "--due",
+            "--latitude",
+            "-97",
+            "--longitude",
+            "110.2",
+        ][..],
+        &["kkn", "attend", "--due", "--latitude", "-7.9"][..],
+        &["kkn", "check-in", "--checkpoint", "123"][..],
+        &["kkn", "check-in", "alice.mock", "--all"][..],
+        &["kkn", "status", "alice.mock", "--all"][..],
+        &[
+            "kkn",
+            "check-in",
+            "--all",
+            "--latitude",
+            "-7.9",
+            "--longitude",
+            "110.2",
+        ][..],
+    ] {
+        simaster().args(args).assert().code(2);
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn kkn_uses_saved_sites_and_account() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join("simaster");
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    let run = |args: &[&str]| {
+        let output = simaster()
+            .args(args)
+            .arg("--json")
+            .env("XDG_CONFIG_HOME", home.path())
+            .output()
+            .unwrap();
+        let document = if output.status.success() {
+            &output.stdout
+        } else {
+            &output.stderr
+        };
+        let value: serde_json::Value = serde_json::from_slice(document).unwrap();
+        (output.status.code(), value)
+    };
+
+    let password_file = dir.join("sessions").join("password.json");
+    std::fs::write(
+        &password_file,
+        r#"{"username":"alice.mock","password":"mock-password"}"#,
+    )
+    .unwrap();
+    let (_, status) = run(&["auth", "status"]);
+    assert_eq!(status["data"]["password_saved"], true);
+    assert!(!status.to_string().contains("mock-password"));
+
+    let (code, value) = run(&["kkn", "check-in", "--dry-run"]);
+    assert_eq!(code, Some(1));
+    assert_eq!(value["error"]["code"], "CONFIG");
+
+    std::fs::write(
+        dir.join("kkn.json"),
+        r#"{
+            "locations": {
+                "desa_a": { "checkpoint": 111, "latitude": -7.93, "longitude": 110.27 },
+                "desa_b": { "checkpoint": 222, "latitude": -7.95, "longitude": 110.30 }
+            },
+            "users": { "alice.mock": "desa_a", "bob.mock": "desa_b" }
+        }"#,
+    )
+    .unwrap();
+    let checkpoints = |args: &[&str]| {
+        let (code, value) = run(args);
+        assert_eq!(code, Some(0), "{value}");
+        value["data"]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["checkpoint"].as_u64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    // Nobody named means the operator alone, never the whole group.
+    assert_eq!(checkpoints(&["kkn", "check-in", "--dry-run"]), [111]);
+    assert_eq!(
+        checkpoints(&["kkn", "check-in", "bob.mock", "bob.mock", "--dry-run"]),
+        [222]
+    );
+    assert_eq!(
+        checkpoints(&["kkn", "check-in", "--all", "--dry-run"]),
+        [111, 222]
+    );
+    let (code, value) = run(&["kkn", "check-in", "unmapped.mock", "--dry-run"]);
+    assert_eq!(code, Some(1));
+    assert_eq!(value["error"]["code"], "INVALID_INPUT");
+
+    std::fs::write(
+        dir.join("sessions").join("web.json"),
+        r#"{"username":"unmapped.mock","cookie":"mock-cookie"}"#,
+    )
+    .unwrap();
+    let (code, value) = run(&["kkn", "attend", "--today", "--dry-run"]);
+    assert_eq!(code, Some(1), "{value}");
+    assert_eq!(value["error"]["code"], "INVALID_INPUT");
+
+    let (_, logout) = run(&["auth", "logout"]);
+    assert_eq!(logout["data"]["removed"], true);
+    assert!(!password_file.exists());
 }

@@ -1,0 +1,5 @@
+{
+  "title": "KKN",
+  "defaultOpen": true,
+  "pages": ["check-in", "logbook"]
+}
