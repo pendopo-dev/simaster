@@ -146,6 +146,7 @@ fn logbook_reads_programs_entries_and_assisted_activities() {
     assert!(logbook.programs[1].entries.is_empty());
     let entries = &logbook.programs[0].entries;
     assert_eq!(entries.len(), 2);
+    assert!(entries[1].activities[0].date.is_none());
     assert_eq!(entries[0].date.as_deref(), Some("2026-07-02"));
     assert!(entries[0].editable);
     assert!(!entries[1].editable);
@@ -207,7 +208,9 @@ fn attend_posts_the_exact_location_and_skips_recorded_and_future_activities() {
             .unattended
             .is_empty()
     );
-    let due = select(&logbook, &Selection::Due, now).unwrap().unattended;
+    let selected = select(&logbook, &Selection::Due, now).unwrap();
+    assert_eq!(selected.unscheduled[0].title, "Pameran (jadwal menyusul)");
+    let due = selected.unattended;
     assert_eq!(due.len(), 1);
 
     attend(&mut web, &due[0], HERE).unwrap();

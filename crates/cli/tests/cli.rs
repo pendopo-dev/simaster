@@ -312,6 +312,22 @@ fn kkn_rejects_malformed_refs_and_coordinates() {
         &["kkn", "activity", "edit", "a1.2", "--title", "T"][..],
         &[
             "kkn",
+            "activity",
+            "edit",
+            "1.2.3",
+            "--starts-at",
+            "2026-07-02",
+        ][..],
+        &[
+            "kkn",
+            "activity",
+            "edit",
+            "1.2.3",
+            "--starts-at",
+            "2026-07-02T09:00+09:00",
+        ][..],
+        &[
+            "kkn",
             "attend",
             "--latitude",
             "-7.9",

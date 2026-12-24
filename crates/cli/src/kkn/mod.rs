@@ -170,7 +170,7 @@ pub struct ActivityInput {
     pub duration_minutes: Option<u32>,
     pub audience: Option<String>,
     pub participants: Option<u32>,
-    /// Funding in rupiah, recorded against UGM as the single source.
+    /// Funding in rupiah. A new activity records UGM as its only source; an existing one keeps its own.
     pub budget: Option<u64>,
     pub description: Option<String>,
     pub result: Option<String>,
@@ -210,6 +210,8 @@ pub struct Selected {
     pub unattended: Vec<Activity>,
     /// Named explicitly but already recorded; nothing to send.
     pub already_attended: Vec<Activity>,
+    /// Unattended, but left out because SIMASTER shows no readable start time.
+    pub unscheduled: Vec<Activity>,
 }
 
 /// Read every program, entry, and activity.
@@ -267,17 +269,22 @@ pub fn draft_activity(
 ) -> Result<Draft, Error> {
     let mut form = web::fetch_activity_form(web, target)?;
     if input.budget.is_some() {
-        if matches!(target, ActivityTarget::Existing { .. }) && form.count(web::BUDGET) > 1 {
-            return Err(Error::InvalidInput(
-                "this activity has several funding sources; change its budget on the SIMASTER website"
-                    .to_owned(),
-            ));
+        match target {
+            ActivityTarget::New(_) => {
+                form.replace(
+                    web::FUNDING_SOURCE,
+                    vec![web::FUNDING_SOURCE_UGM.to_owned()],
+                );
+                form.replace(web::OTHER_FUNDING_SOURCE, vec![String::new()]);
+            }
+            ActivityTarget::Existing { .. } if form.count(web::BUDGET) > 1 => {
+                return Err(Error::InvalidInput(
+                    "this activity has several funding sources; change its budget on the SIMASTER website"
+                        .to_owned(),
+                ));
+            }
+            ActivityTarget::Existing { .. } => {}
         }
-        form.replace(
-            web::FUNDING_SOURCE,
-            vec![web::FUNDING_SOURCE_UGM.to_owned()],
-        );
-        form.replace(web::OTHER_FUNDING_SOURCE, vec![String::new()]);
     }
     let changes = input
         .changes()
@@ -292,8 +299,13 @@ pub fn draft_activity(
                     "participants or duration missing from the SIMASTER activity form",
                 ))
         };
-        let value =
-            number(web::PARTICIPANTS)? * number(web::DURATION)? * RUPIAH_PER_PARTICIPANT_HOUR / 60;
+        let value = number(web::PARTICIPANTS)?
+            .checked_mul(number(web::DURATION)?)
+            .and_then(|minutes| minutes.checked_mul(RUPIAH_PER_PARTICIPANT_HOUR))
+            .ok_or_else(|| {
+                Error::InvalidInput("participants or duration is too large".to_owned())
+            })?
+            / 60;
         form.replace(web::PARTICIPANT_HOURS_VALUE, vec![value.to_string()]);
     }
     Ok(Draft { form, changes })
@@ -306,29 +318,29 @@ pub fn submit(web: &mut Web, draft: &Draft) -> Result<(), Error> {
 
 /// Resolve a selection against the logbook. `now` is WIB wall-clock time.
 pub fn select(logbook: &Logbook, selection: &Selection, now: DateTime) -> Result<Selected, Error> {
-    let refs = match selection {
-        Selection::Refs(refs) => refs,
-        Selection::Due | Selection::Today => {
-            let unattended = logbook
-                .activities()
-                .filter(|activity| !activity.attended && activity.attendable)
-                .filter(|activity| {
-                    activity.starts_at.is_some_and(|start| {
-                        start <= now
-                            && (matches!(selection, Selection::Due) || start.date() == now.date())
-                    })
-                })
-                .cloned()
-                .collect();
-            return Ok(Selected {
-                unattended,
-                already_attended: Vec::new(),
-            });
-        }
-    };
     let mut selected = Selected {
         unattended: Vec::new(),
         already_attended: Vec::new(),
+        unscheduled: Vec::new(),
+    };
+    let refs = match selection {
+        Selection::Refs(refs) => refs,
+        Selection::Due | Selection::Today => {
+            for activity in logbook
+                .activities()
+                .filter(|activity| !activity.attended && activity.attendable)
+            {
+                let Some(start) = activity.starts_at else {
+                    selected.unscheduled.push(activity.clone());
+                    continue;
+                };
+                let wanted = matches!(selection, Selection::Due) || start.date() == now.date();
+                if wanted && start <= now {
+                    selected.unattended.push(activity.clone());
+                }
+            }
+            return Ok(selected);
+        }
     };
     for (index, wanted) in refs.iter().enumerate() {
         if refs[..index].contains(wanted) {

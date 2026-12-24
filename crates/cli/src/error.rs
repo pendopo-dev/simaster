@@ -8,6 +8,18 @@ pub enum Error {
     #[error("configuration error: {0}")]
     Config(String),
 
+    /// Attendance stopped or was partly refused; `recorded` was saved anyway.
+    #[error(
+        "{source}{}; recorded: {}",
+        list("; rejected: ", rejected, ""),
+        list("", recorded, "none")
+    )]
+    Attendance {
+        source: simaster::Error,
+        rejected: Vec<String>,
+        recorded: Vec<String>,
+    },
+
     #[error("this command changes data in SIMASTER; pass --allow-write to run it")]
     WriteNotAllowed,
 
@@ -24,7 +36,7 @@ pub enum Error {
 impl Error {
     pub fn code(&self) -> &'static str {
         match self {
-            Self::Core(err) => err.code(),
+            Self::Core(err) | Self::Attendance { source: err, .. } => err.code(),
             Self::Config(_) => "CONFIG",
             Self::WriteNotAllowed => "WRITE_NOT_ALLOWED",
             Self::Cancelled => "CANCELLED",
@@ -57,21 +69,30 @@ impl Error {
 
     pub fn exit_code(&self) -> ExitCode {
         match self {
-            Self::Core(
-                simaster::Error::Required
-                | simaster::Error::Expired
-                | simaster::Error::Failed(_)
-                | simaster::Error::BrowserRequired,
-            ) => ExitCode::from(3),
-            Self::Core(simaster::Error::Network | simaster::Error::RateLimited) => {
-                ExitCode::from(4)
-            }
-            Self::Core(simaster::Error::Upstream(_)) => ExitCode::from(5),
-            Self::Core(simaster::Error::PermissionDenied | simaster::Error::Rejected(_)) => {
-                ExitCode::from(6)
-            }
+            Self::Core(err) | Self::Attendance { source: err, .. } => core_exit_code(err),
             Self::WriteNotAllowed => ExitCode::from(7),
             _ => ExitCode::FAILURE,
         }
+    }
+}
+
+fn list(prefix: &str, items: &[String], empty: &str) -> String {
+    if items.is_empty() {
+        empty.to_owned()
+    } else {
+        format!("{prefix}{}", items.join(", "))
+    }
+}
+
+fn core_exit_code(error: &simaster::Error) -> ExitCode {
+    match error {
+        simaster::Error::Required
+        | simaster::Error::Expired
+        | simaster::Error::Failed(_)
+        | simaster::Error::BrowserRequired => ExitCode::from(3),
+        simaster::Error::Network | simaster::Error::RateLimited => ExitCode::from(4),
+        simaster::Error::Upstream(_) => ExitCode::from(5),
+        simaster::Error::PermissionDenied | simaster::Error::Rejected(_) => ExitCode::from(6),
+        _ => ExitCode::FAILURE,
     }
 }

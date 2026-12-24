@@ -168,7 +168,7 @@ enum ActivityCommand {
         #[arg(long)]
         title: String,
         /// Start in WIB, like 2026-07-02T09:00.
-        #[arg(long, value_name = "DATETIME")]
+        #[arg(long, value_name = "DATETIME", value_parser = wib_minute)]
         starts_at: DateTime,
         /// Duration in minutes.
         #[arg(long, value_name = "MINUTES", value_parser = clap::value_parser!(u32).range(1..))]
@@ -208,7 +208,7 @@ struct ActivityFields {
     #[arg(long)]
     title: Option<String>,
     /// Start in WIB, like 2026-07-02T09:00.
-    #[arg(long, value_name = "DATETIME")]
+    #[arg(long, value_name = "DATETIME", value_parser = wib_minute)]
     starts_at: Option<DateTime>,
     /// Duration in minutes.
     #[arg(long, value_name = "MINUTES", value_parser = clap::value_parser!(u32).range(1..))]
@@ -219,7 +219,7 @@ struct ActivityFields {
     /// Number of participants.
     #[arg(long, value_name = "NUMBER")]
     participants: Option<u32>,
-    /// Funding from UGM, in rupiah.
+    /// Funding in rupiah. The funding source stays the same.
     #[arg(long, value_name = "RUPIAH")]
     budget: Option<u64>,
     #[arg(long)]
@@ -536,17 +536,52 @@ fn run_attend(
         format_activities(&mut summary, &selected.unattended);
         write.confirm(&summary)?;
     }
-    for activity in &selected.unattended {
-        kkn::attend(&mut web, activity, location)?;
-        tracing::info!("recorded attendance for {}", activity.r#ref);
+    let mut recorded = Vec::new();
+    let mut rejected = Vec::new();
+    for activity in selected.unattended {
+        match kkn::attend(&mut web, &activity, location) {
+            Ok(()) => recorded.push(activity),
+            // One refused activity must not hold back the others.
+            Err(simaster::Error::Rejected(reason)) => {
+                rejected.push(format!("{} ({reason})", activity.r#ref));
+            }
+            Err(source) => {
+                return Err(Error::Attendance {
+                    source,
+                    rejected,
+                    recorded: refs(&recorded),
+                });
+            }
+        }
+    }
+    if !rejected.is_empty() {
+        return Err(Error::Attendance {
+            source: simaster::Error::Rejected(rejected.join(", ")),
+            rejected: Vec::new(),
+            recorded: refs(&recorded),
+        });
+    }
+    let mut warnings = Vec::new();
+    if !selected.unscheduled.is_empty() {
+        warnings.push(format!(
+            "skipped activities without a readable start time: {}",
+            refs(&selected.unscheduled).join(", ")
+        ));
     }
     let report = AttendReport {
         dry_run: false,
         location,
-        recorded: attended(selected.unattended),
+        recorded: attended(recorded),
         already_attended: attended(selected.already_attended),
     };
-    print(&report, "web", json, format_attend)
+    print_with_warnings(&report, "web", json, warnings, format_attend)
+}
+
+fn refs(activities: &[Activity]) -> Vec<String> {
+    activities
+        .iter()
+        .map(|activity| activity.r#ref.to_string())
+        .collect()
 }
 
 fn attended(activities: Vec<Activity>) -> Vec<AttendedActivity> {
@@ -597,25 +632,21 @@ fn run_check_in(
                 .push("SIMASTER accepted the check-in but shows no active session yet".to_owned());
         }
     }
-    if json {
-        return output::print_json(&output::envelope(&report, "vnext", warnings));
-    }
-    for warning in warnings {
-        eprintln!("warning: {warning}");
-    }
-    output::print_text(format!(
-        "{}{}",
-        if report.already_checked_in {
-            "Already checked in; nothing was sent.\n"
-        } else {
-            "Checked in.\n"
-        },
-        report
-            .session
-            .as_ref()
-            .map(|session| format_session(Some(session)))
-            .unwrap_or_default()
-    ))
+    print_with_warnings(&report, "vnext", json, warnings, |report| {
+        format!(
+            "{}{}",
+            if report.already_checked_in {
+                "Already checked in; nothing was sent.\n"
+            } else {
+                "Checked in.\n"
+            },
+            report
+                .session
+                .as_ref()
+                .map(|session| format_session(Some(session)))
+                .unwrap_or_default()
+        )
+    })
 }
 
 impl LoginArgs {
@@ -694,6 +725,12 @@ fn degrees(raw: &str, limit: f64) -> Result<f64, String> {
         .ok_or_else(|| format!("expected decimal degrees between -{limit} and {limit}"))
 }
 
+/// Only a plain WIB minute, so a missing time or another offset is never misread.
+fn wib_minute(raw: &str) -> Result<DateTime, String> {
+    DateTime::strptime("%Y-%m-%dT%H:%M", raw)
+        .map_err(|_| "expected a date and time like 2026-07-02T09:00".to_owned())
+}
+
 fn own_activity(raw: &str) -> Result<ActivityTarget, String> {
     match raw.parse() {
         Ok(ActivityRef::Own { entry, activity }) => {
@@ -709,11 +746,23 @@ fn print<T: Serialize>(
     json: bool,
     format: impl FnOnce(&T) -> String,
 ) -> Result<(), Error> {
+    print_with_warnings(data, source, json, Vec::new(), format)
+}
+
+fn print_with_warnings<T: Serialize>(
+    data: &T,
+    source: &'static str,
+    json: bool,
+    warnings: Vec<String>,
+    format: impl FnOnce(&T) -> String,
+) -> Result<(), Error> {
     if json {
-        output::print_json(&output::envelope(data, source, Vec::new()))
-    } else {
-        output::print_text(format(data))
+        return output::print_json(&output::envelope(data, source, warnings));
     }
+    for warning in warnings {
+        eprintln!("warning: {warning}");
+    }
+    output::print_text(format(data))
 }
 
 fn print_local<T: Serialize>(

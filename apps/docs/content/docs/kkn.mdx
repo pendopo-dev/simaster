@@ -68,7 +68,7 @@ simaster kkn activity add 1.2 --title "Wawancara warga" \
 simaster kkn activity edit 1.2.3 --result "20 warga diwawancarai" --allow-write
 ```
 
-Fields you leave out of `edit` keep their value. simaster works out the participant-hours value (JOK) for you. If an activity has more than one funding source, change its budget on the SIMASTER website.
+Fields you leave out of `edit` keep their value. simaster works out the participant-hours value (JOK) for you. `--budget` keeps the activity's funding source. If it has more than one, change the budget on the SIMASTER website.
 
 ### Attendance
 
@@ -77,7 +77,9 @@ simaster kkn attend 1.2.3 a1.2 --latitude -7.93 --longitude 110.27 --allow-write
 simaster kkn attend --today --latitude -7.93 --longitude 110.27 --allow-write
 ```
 
-Instead of refs, `--today` picks every activity without attendance that has started today, and `--due` picks every one that has started. Activities that are already recorded are skipped, so it's safe to run again after a failure.
+Instead of refs, `--today` picks every activity without attendance that has started today, and `--due` picks every one that has started. Both skip activities whose start time simaster can't read, and print a warning with their refs.
+
+Activities that are already recorded are skipped, so it's safe to run again after a failure. If SIMASTER rejects one activity, simaster still sends the others, then fails with an error that lists both.
 
 Pass your real location. simaster sends it exactly as you give it.
 
