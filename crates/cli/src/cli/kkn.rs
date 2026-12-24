@@ -219,7 +219,7 @@ struct ActivityFields {
     /// Number of participants.
     #[arg(long, value_name = "NUMBER")]
     participants: Option<u32>,
-    /// Funding in rupiah. The funding source stays the same.
+    /// Funding in rupiah. Keeps the funding source, or uses UGM if there is none.
     #[arg(long, value_name = "RUPIAH")]
     budget: Option<u64>,
     #[arg(long)]
@@ -536,6 +536,7 @@ fn run_attend(
         format_activities(&mut summary, &selected.unattended);
         write.confirm(&summary)?;
     }
+    let unscheduled = refs(&selected.unscheduled);
     let mut recorded = Vec::new();
     let mut rejected = Vec::new();
     for activity in selected.unattended {
@@ -550,6 +551,7 @@ fn run_attend(
                     source,
                     rejected,
                     recorded: refs(&recorded),
+                    unscheduled,
                 });
             }
         }
@@ -559,13 +561,14 @@ fn run_attend(
             source: simaster::Error::Rejected(rejected.join(", ")),
             rejected: Vec::new(),
             recorded: refs(&recorded),
+            unscheduled,
         });
     }
     let mut warnings = Vec::new();
-    if !selected.unscheduled.is_empty() {
+    if !unscheduled.is_empty() {
         warnings.push(format!(
             "skipped activities without a readable start time: {}",
-            refs(&selected.unscheduled).join(", ")
+            unscheduled.join(", ")
         ));
     }
     let report = AttendReport {

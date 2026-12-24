@@ -10,14 +10,16 @@ pub enum Error {
 
     /// Attendance stopped or was partly refused; `recorded` was saved anyway.
     #[error(
-        "{source}{}; recorded: {}",
+        "{source}{}; recorded: {}{}",
         list("; rejected: ", rejected, ""),
-        list("", recorded, "none")
+        list("", recorded, "none"),
+        list("; no readable start time: ", unscheduled, "")
     )]
     Attendance {
         source: simaster::Error,
         rejected: Vec<String>,
         recorded: Vec<String>,
+        unscheduled: Vec<String>,
     },
 
     #[error("this command changes data in SIMASTER; pass --allow-write to run it")]
