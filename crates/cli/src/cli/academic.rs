@@ -1,7 +1,6 @@
 use std::fmt::Write;
 
 use clap::{Args, Subcommand};
-use serde::Serialize;
 use simaster::{
     api::{
         self, AttendanceDetail, AttendanceEntry, CheckInMethod, ExamEntry, ExamKind, GradeEntry,
@@ -105,19 +104,21 @@ pub fn run_schedule(schedule: &Schedule, json: bool) -> Result<(), Error> {
         ScheduleCommand::Today => api::schedule_today(&mut web)?,
         ScheduleCommand::Week(arg) => api::schedule_week(&mut web, arg.semester.as_deref())?,
     };
-    print_response(data, json, |entries| format_schedule(entries))
+    output::print(&data, "web", json, |entries| format_schedule(entries))
 }
 
 pub fn run_grades(grades: &Grades, json: bool) -> Result<(), Error> {
     let mut web = Web::open()?;
     match &grades.command {
-        GradesCommand::List(arg) => print_response(
-            api::grades_list(&mut web, arg.semester.as_deref())?,
+        GradesCommand::List(arg) => output::print(
+            &api::grades_list(&mut web, arg.semester.as_deref())?,
+            "web",
             json,
             |entries| format_grades(entries),
         ),
-        GradesCommand::Summary(arg) => print_response(
-            api::grades_summary(&mut web, arg.semester.as_deref())?,
+        GradesCommand::Summary(arg) => output::print(
+            &api::grades_summary(&mut web, arg.semester.as_deref())?,
+            "web",
             json,
             format_grade_summary,
         ),
@@ -127,16 +128,18 @@ pub fn run_grades(grades: &Grades, json: bool) -> Result<(), Error> {
 pub fn run_attendance(attendance: &Attendance, json: bool) -> Result<(), Error> {
     let mut web = Web::open()?;
     match &attendance.command {
-        AttendanceCommand::Summary(arg) => print_response(
-            api::attendance_summary(&mut web, arg.semester.as_deref())?,
+        AttendanceCommand::Summary(arg) => output::print(
+            &api::attendance_summary(&mut web, arg.semester.as_deref())?,
+            "web",
             json,
             |entries| format_attendance(entries),
         ),
         AttendanceCommand::Show {
             course_code,
             semester,
-        } => print_response(
-            api::attendance_show(&mut web, course_code, semester.semester.as_deref())?,
+        } => output::print(
+            &api::attendance_show(&mut web, course_code, semester.semester.as_deref())?,
+            "web",
             json,
             format_attendance_detail,
         ),
@@ -148,7 +151,7 @@ pub fn run_transcript(transcript: &Transcript, json: bool) -> Result<(), Error> 
     let data = match transcript.command {
         TranscriptCommand::Show => api::transcript_show(&mut web)?,
     };
-    print_response(data, json, format_transcript)
+    output::print(&data, "web", json, format_transcript)
 }
 
 pub fn run_exams(exams: &Exams, json: bool) -> Result<(), Error> {
@@ -156,19 +159,7 @@ pub fn run_exams(exams: &Exams, json: bool) -> Result<(), Error> {
     let data = match &exams.command {
         ExamsCommand::List(arg) => api::exams_list(&mut web, arg.semester.as_deref())?,
     };
-    print_response(data, json, |entries| format_exams(entries))
-}
-
-fn print_response<T: Serialize>(
-    data: T,
-    json: bool,
-    format: impl Fn(&T) -> String,
-) -> Result<(), Error> {
-    if json {
-        output::print_json(&output::envelope(data, "web", Vec::new()))
-    } else {
-        output::print_text(format(&data))
-    }
+    output::print(&data, "web", json, |entries| format_exams(entries))
 }
 
 fn format_schedule(entries: &[ScheduleEntry]) -> String {

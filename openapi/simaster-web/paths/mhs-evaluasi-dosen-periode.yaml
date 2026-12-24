@@ -1,0 +1,21 @@
+get:
+  operationId: mhsEvaluasiDosenPeriode
+  tags: [akademik]
+  summary: Lecturer evaluation (EDOM) periods.
+  description: |
+    A table of evaluation periods. An open period has an arrow link to its
+    evaluations; a closed one has an empty `Aksi` cell. The pages behind that
+    link are known only from prior-art browser extensions
+    (`fearhunt/simaster-edom-autofill`, `hilmoo/simaster_tools`).
+  x-provenance: "maintainer browser session, 2026-12-25, while no period was open"
+  x-status: unverified
+  x-live-tested: true
+  responses:
+    "200":
+      description: HTML page.
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

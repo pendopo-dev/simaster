@@ -24,7 +24,7 @@ use simaster::{
 
 use crate::{
     cli::{
-        READ_EXIT_CODES,
+        READ_EXIT_CODES, WRITE_EXIT_CODES,
         auth::{prompt, read_password_stdin, saved_password_error},
         report,
         write::WriteArgs,
@@ -33,7 +33,6 @@ use crate::{
     output,
 };
 
-const WRITE_EXIT_CODES: &str = "Exit codes: 1 local IO, configuration, invalid input, cancelled, or not found, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied or change rejected, 7 --allow-write is missing.";
 const CLIENT_DOCS: &str = "https://pendopo-dev.github.io/simaster/docs/kkn/check-in#ugm-id-client";
 const OAUTH_HELP: &str = "Needs your own UGM ID client in SIMASTER_CLIENT_ID, SIMASTER_CLIENT_SECRET, and SIMASTER_REDIRECT_URI. Signs in with your saved password, or asks for it, and approves the client's access for you.";
 
@@ -362,15 +361,15 @@ pub fn run(kkn: Kkn, json: bool) -> Result<(), Error> {
     match kkn.command {
         KknCommand::Logbook => {
             let logbook = kkn::logbook(&mut Web::open()?)?;
-            print(&logbook, "web", json, format_logbook)
+            output::print(&logbook, "web", json, format_logbook)
         }
         KknCommand::Hours => {
             let hours = kkn::logbook(&mut Web::open()?)?.hours();
-            print(&hours, "web", json, format_hours)
+            output::print(&hours, "web", json, format_hours)
         }
         KknCommand::Members { target } => {
             let members = kkn::members(&mut Web::open()?, target)?;
-            print(&members, "web", json, |members| format_members(members))
+            output::print(&members, "web", json, |members| format_members(members))
         }
         KknCommand::Report { format } => {
             let mut web = Web::open()?;
@@ -543,7 +542,7 @@ fn run_draft(
     let report = report(false, draft.changes());
     write.confirm(&format_changes(&report))?;
     kkn::submit(&mut web, &draft)?;
-    print(&report, "web", json, format_write)
+    output::print(&report, "web", json, format_write)
 }
 
 fn run_attend(
@@ -584,7 +583,7 @@ fn run_attend(
             requested: attended(selected.unattended),
             already_attended: attended(selected.already_attended),
         };
-        return print_with_warnings(&report, "web", json, warnings, |_| summary);
+        return output::print_with_warnings(&report, "web", json, warnings, |_| summary);
     }
     if !selected.unattended.is_empty() {
         let mut summary = format!("Record attendance at {location}:\n");
@@ -624,7 +623,7 @@ fn run_attend(
         recorded: attended(recorded),
         already_attended: attended(selected.already_attended),
     };
-    print_with_warnings(&report, "web", json, warnings, format_attend)
+    output::print_with_warnings(&report, "web", json, warnings, format_attend)
 }
 
 fn refs(activities: &[Activity]) -> Vec<String> {
@@ -665,7 +664,7 @@ fn run_status(targets: &TargetArgs, login: &LoginArgs, json: bool) -> Result<(),
             })
         })
         .collect::<Result<Vec<_>, simaster::Error>>()?;
-    print(&statuses, "vnext", json, |statuses| {
+    output::print(&statuses, "vnext", json, |statuses| {
         format_statuses(statuses)
     })
 }
@@ -715,7 +714,7 @@ fn run_check_in(
         dry_run: false,
         results: batch.results,
     };
-    print_with_warnings(&report, "vnext", json, batch.warnings, format_check_in)
+    output::print_with_warnings(&report, "vnext", json, batch.warnings, format_check_in)
 }
 
 /// Read the student's saved KKN sites.
@@ -891,31 +890,6 @@ fn own_activity(raw: &str) -> Result<ActivityTarget, String> {
         }
         _ => Err("expected an activity ref in your own program, like 1.2.3".to_owned()),
     }
-}
-
-fn print<T: Serialize>(
-    data: &T,
-    source: &'static str,
-    json: bool,
-    format: impl FnOnce(&T) -> String,
-) -> Result<(), Error> {
-    print_with_warnings(data, source, json, Vec::new(), format)
-}
-
-fn print_with_warnings<T: Serialize>(
-    data: &T,
-    source: &'static str,
-    json: bool,
-    warnings: Vec<String>,
-    format: impl FnOnce(&T) -> String,
-) -> Result<(), Error> {
-    if json {
-        return output::print_json(&output::envelope(data, source, warnings));
-    }
-    for warning in warnings {
-        eprintln!("warning: {warning}");
-    }
-    output::print_text(format(data))
 }
 
 fn print_local<T: Serialize>(

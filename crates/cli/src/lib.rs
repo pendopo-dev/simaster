@@ -3,6 +3,8 @@
 
 pub mod api;
 pub mod auth;
+pub mod edom;
+mod form;
 pub mod kkn;
 pub mod profile;
 

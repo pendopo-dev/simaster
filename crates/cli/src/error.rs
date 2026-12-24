@@ -36,6 +36,17 @@ pub enum Error {
         already_checked_in: Vec<String>,
     },
 
+    /// Evaluations stopped at `failed`; `submitted` was saved anyway.
+    #[error(
+        "{source}; stopped at: {failed}; submitted: {}",
+        list("", submitted, "none")
+    )]
+    Evaluation {
+        source: simaster::Error,
+        failed: String,
+        submitted: Vec<String>,
+    },
+
     #[error("UGM did not accept the saved password; run `simaster auth login --save-password`")]
     SavedPasswordRejected,
 
@@ -57,7 +68,8 @@ impl Error {
         match self {
             Self::Core(err)
             | Self::Attendance { source: err, .. }
-            | Self::CheckIn { source: err, .. } => err.code(),
+            | Self::CheckIn { source: err, .. }
+            | Self::Evaluation { source: err, .. } => err.code(),
             Self::Config(_) => "CONFIG",
             Self::SavedPasswordRejected => "AUTH_FAILED",
             Self::WriteNotAllowed => "WRITE_NOT_ALLOWED",
@@ -93,7 +105,8 @@ impl Error {
         match self {
             Self::Core(err)
             | Self::Attendance { source: err, .. }
-            | Self::CheckIn { source: err, .. } => core_exit_code(err),
+            | Self::CheckIn { source: err, .. }
+            | Self::Evaluation { source: err, .. } => core_exit_code(err),
             Self::SavedPasswordRejected => ExitCode::from(3),
             Self::WriteNotAllowed => ExitCode::from(7),
             _ => ExitCode::FAILURE,

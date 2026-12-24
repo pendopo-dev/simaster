@@ -3,6 +3,7 @@
     "index",
     "authentication",
     "commands",
+    "edom",
     "kkn",
     "json-output",
     "exit-codes",

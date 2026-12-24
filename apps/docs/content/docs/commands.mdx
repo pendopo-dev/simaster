@@ -1,6 +1,11 @@
 ---
 title: Commands
 description: Every simaster command and its options.
+prompts:
+  - "Use simaster to show my classes this week."
+  - "Use simaster to find courses where my attendance is below 75%."
+  - "Use simaster to list my exams, with rooms and seat numbers."
+  - "Use simaster to compare my IPS this semester with my IPK."
 ---
 
 Commands follow a `simaster <noun> <verb>` pattern, like `simaster grades list`.
@@ -24,6 +29,15 @@ Commands follow a `simaster <noun> <verb>` pattern, like `simaster grades list`.
 | `simaster exams list`                    | List your midterm (UTS) and final (UAS) exams.                      |
 | `simaster doctor`                        | Check your local setup and sign-in without going online.            |
 | `simaster completions <shell>`           | Print a shell completion script.                                    |
+
+### EDOM
+
+See [EDOM](./edom.mdx) for examples.
+
+| Command                                | Description                                                                             |
+| -------------------------------------- | --------------------------------------------------------------------------------------- |
+| `simaster edom list`                   | List your lecturer evaluations in the open period.                                      |
+| `simaster edom fill --rating <rating>` | [Fill in](./edom.mdx#fill-them-in) every pending evaluation, or only the ones you name. |
 
 ### KKN
 

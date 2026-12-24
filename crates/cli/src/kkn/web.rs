@@ -22,9 +22,10 @@ use crate::{
     Error,
     api::web::{cell_lines, iso_date},
     auth::web::Web,
+    form::{Form, check_saved},
     kkn::{
         Activity, ActivityRef, ActivityTarget, AssistedEntry, Coordinates, Entry, EntryRef,
-        EntryTarget, Logbook, Member, Program, ProgramRef, form::Form,
+        EntryTarget, Logbook, Member, Program, ProgramRef,
     },
 };
 
@@ -128,10 +129,6 @@ pub(super) fn fetch_activity_form(web: &mut Web, target: ActivityTarget) -> Resu
     Form::containing(&Html::parse_document(&web.get_html(&link)?), TITLE)
 }
 
-pub(super) fn submit_form(web: &mut Web, form: &Form) -> Result<(), Error> {
-    check_saved(&web.post_form(&form.action, &form.pairs())?)
-}
-
 pub(super) fn post_attendance(
     web: &mut Web,
     link: &str,
@@ -167,24 +164,6 @@ pub(super) fn post_attendance(
         ],
     )?;
     check_saved(&body)
-}
-
-fn check_saved(body: &str) -> Result<(), Error> {
-    #[derive(Deserialize)]
-    struct Reply {
-        status: String,
-        msg: Option<String>,
-    }
-
-    let reply: Reply = serde_json::from_str(body).map_err(|_| {
-        Error::Upstream("SIMASTER did not confirm the change; check the logbook before retrying")
-    })?;
-    if reply.status == "success" {
-        return Ok(());
-    }
-    Err(Error::Rejected(
-        reply.msg.unwrap_or_else(|| "no reason given".to_owned()),
-    ))
 }
 
 fn fetch_programs(web: &mut Web) -> Result<Vec<ProgramRow>, Error> {
