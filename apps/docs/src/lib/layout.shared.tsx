@@ -1,13 +1,22 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
-import { appName, docsRoute, openApiRoute, repoUrl } from "./shared";
+import { appName, base, docsRoute, openApiRoute, repoUrl } from "./shared";
 
 export function baseOptions(): BaseLayoutProps {
   return {
     nav: {
-      title: appName,
-      url: docsRoute,
+      title: (
+        <>
+          <img src={`${base}/favicon.svg`} alt="" className="size-7" />
+          {appName}
+        </>
+      ),
+      url: `${base}/`,
     },
-    links: [{ text: "SIMASTER API", url: openApiRoute, external: true }],
+    links: [
+      { text: "Docs", url: docsRoute },
+      { text: "Commands", url: `${docsRoute}/commands` },
+      { text: "API", url: openApiRoute, external: true },
+    ],
     githubUrl: repoUrl,
   };
 }

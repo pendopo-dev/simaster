@@ -1,0 +1,11 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import { Home } from '@/components/home';
+---
+
+<Layout
+  title="simaster: SIMASTER UGM from your terminal"
+  description="Read your SIMASTER schedule, grades, and attendance from the terminal."
+>
+  <Home client:load pathname={Astro.url.pathname} params={Astro.params} />
+</Layout>
