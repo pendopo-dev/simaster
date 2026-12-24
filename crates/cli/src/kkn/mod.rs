@@ -3,7 +3,7 @@
 //! The logbook lives on the SIMASTER web session (`web`) for the signed-in
 //! student; checkpoint status and check-in live on the vNext gateway
 //! (`checkpoint`), use one operator's UGM ID token, and accept target
-//! usernames. Both are `unverified`. Functions that change data in SIMASTER
+//! usernames. Both are `unverified`; see each module for what was live-tested. Functions that change data in SIMASTER
 //! say so, and callers must get approval first.
 
 pub mod checkpoint;
@@ -78,6 +78,8 @@ pub struct Activity {
     /// The label SIMASTER prints, like `Sudah Presensi` or `Persetujuan DPL`.
     pub status: String,
     pub attended: bool,
+    /// Whether the supervisor (`DPL`) approved it without a recorded attendance.
+    pub approved: bool,
     /// Whether SIMASTER offers an attendance link for it.
     pub attendable: bool,
     pub editable: bool,
@@ -89,10 +91,11 @@ pub struct Activity {
     edit_link: Option<String>,
 }
 
-/// Recorded minutes, split by whether attendance is in.
+/// Recorded minutes, split by whether attendance is in or the supervisor approved it.
 #[derive(Debug, Default, Serialize)]
 pub struct Hours {
     pub attended_minutes: u32,
+    pub approved_minutes: u32,
     pub unattended_minutes: u32,
 }
 
@@ -416,6 +419,8 @@ impl Hours {
             let minutes = activity.duration_minutes.unwrap_or(0);
             if activity.attended {
                 hours.attended_minutes += minutes;
+            } else if activity.approved {
+                hours.approved_minutes += minutes;
             } else {
                 hours.unattended_minutes += minutes;
             }

@@ -1,8 +1,8 @@
 //! KKN checkpoint check-in on the vNext gateway (`api.simaster.ugm.ac.id`).
 //!
 //! Provenance: prior-art client `Andhiki/sedang-kkn` (`src/utils/attendance.py`,
-//! `src/utils/locations.py`), read on 2026-12-24. Status: `unverified`,
-//! `live-tested: no`.
+//! `src/utils/locations.py`), read on 2026-12-24. Status: `unverified`.
+//! `live-tested`: only the "no active session" answer, on 2026-12-24.
 //!
 //! Surfaces:
 //! - Active session: `GET /vnext/v1/checkpoint/get_active_session/{username}`
@@ -18,6 +18,8 @@ use url::Url;
 use crate::{Error, auth::oauth::AccessToken, kkn::Coordinates};
 
 const GATEWAY: &str = "https://api.simaster.ugm.ac.id";
+/// The code in the 404 for a student who is not checked in.
+const NO_SESSION: &str = "ACTIVE_SESSION_NOT_FOUND";
 const UNEXPECTED: &str = "unexpected response from the SIMASTER checkpoint service";
 
 /// The checkpoint a student is currently checked in to.
@@ -26,15 +28,6 @@ pub struct ActiveSession {
     pub location: Option<String>,
     /// Check-in time as SIMASTER prints it.
     pub checked_in_at: Option<String>,
-}
-
-/// What SIMASTER says about one student's checkpoint session.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SessionStatus {
-    CheckedIn(ActiveSession),
-    NotCheckedIn,
-    /// SIMASTER answered "not found", most likely for a mistyped username.
-    NotFound,
 }
 
 /// A named KKN checkpoint site with its QR number and coordinates.
@@ -167,6 +160,16 @@ impl LocationsConfig {
         }
         for (username, site_name) in &self.users {
             validate_username(username)?;
+            // `resolve` ignores case, so two spellings would be one person with two sites.
+            if self
+                .users
+                .keys()
+                .any(|other| other != username && other.eq_ignore_ascii_case(username))
+            {
+                return Err(Error::InvalidInput(format!(
+                    "user {username} is listed more than once"
+                )));
+            }
             if !self.locations.contains_key(site_name) {
                 return Err(Error::InvalidInput(format!(
                     "location {site_name:?} for user {username} is not defined in locations"
@@ -193,11 +196,13 @@ impl LocationsConfig {
             .map(|username| {
                 let (name, site) = self
                     .users
-                    .get(username)
+                    .iter()
+                    .find(|(user, _)| user.eq_ignore_ascii_case(username))
+                    .map(|(_, name)| name)
                     .or(self.default_location.as_ref())
                     .and_then(|name| self.locations.get_key_value(name))
                     .ok_or_else(|| {
-                        Error::InvalidInput(format!("{username} has no saved KKN site; add them to `users` or set `default_location`"))
+                        Error::InvalidInput(format!("{username} has no saved KKN site; add them to `users` in kkn.json, or set `default_location`"))
                     })?;
                 Ok(CheckInTarget {
                     username: username.clone(),
@@ -244,8 +249,8 @@ impl Checkpoint {
         })
     }
 
-    /// Read whether `username` is checked in.
-    pub fn session_status(&self, username: &str) -> Result<SessionStatus, Error> {
+    /// The checkpoint `username` is checked in to, if any.
+    pub fn active_session(&self, username: &str) -> Result<Option<ActiveSession>, Error> {
         #[derive(Deserialize)]
         struct Reply {
             check_point_log_id: Option<serde_json::Value>,
@@ -263,10 +268,14 @@ impl Checkpoint {
             .call()
             .map_err(|_| Error::Network)?;
         let status = response.status().as_u16();
-        let body = read_body(&mut response)?;
-        let Some(body) = body else {
-            return Ok(SessionStatus::NotFound);
-        };
+        let body = response
+            .body_mut()
+            .read_to_string()
+            .map_err(|_| Error::Network)?;
+        // Any other 404 means the service itself moved, which says nothing about the student.
+        if status == 404 && body.contains(NO_SESSION) {
+            return Ok(None);
+        }
         if status != 200 {
             return Err(gateway_error(status));
         }
@@ -274,24 +283,14 @@ impl Checkpoint {
             serde_json::from_str(&body).map_err(|_| Error::Upstream(UNEXPECTED))?;
         Ok(reply
             .filter(|reply| reply.check_point_log_id.is_some())
-            .map_or(SessionStatus::NotCheckedIn, |reply| {
-                SessionStatus::CheckedIn(ActiveSession {
-                    location: reply.check_point_nama,
-                    checked_in_at: reply.check_point_log_check_in,
-                })
+            .map(|reply| ActiveSession {
+                location: reply.check_point_nama,
+                checked_in_at: reply.check_point_log_check_in,
             }))
     }
 
-    /// The session, if any. An unknown username has none; checking it in reports the error.
-    fn active_session(&self, username: &str) -> Result<Option<ActiveSession>, Error> {
-        Ok(match self.session_status(username)? {
-            SessionStatus::CheckedIn(session) => Some(session),
-            SessionStatus::NotCheckedIn | SessionStatus::NotFound => None,
-        })
-    }
-
     /// Check in `username` at `location`. This changes data in SIMASTER and is
-    /// never retried; call [`session_status`](Self::session_status) first to
+    /// never retried; call [`active_session`](Self::active_session) first to
     /// avoid a second check-in.
     pub fn check_in(
         &self,
@@ -312,7 +311,7 @@ impl Checkpoint {
             .send_empty()
             .map_err(|_| Error::Network)?;
         let status = response.status().as_u16();
-        if read_body(&mut response)?.is_none() {
+        if is_not_found(&mut response)? {
             return Err(Error::NotFound(format!(
                 "SIMASTER does not know checkpoint {checkpoint} or username {username}"
             )));
@@ -424,10 +423,10 @@ impl Checkpoint {
     }
 }
 
-/// The response body, or `None` when the gateway says "not found".
+/// Whether the gateway refused a check-in as "not found".
 ///
 /// It answers an unknown username or checkpoint with a portal page.
-fn read_body(response: &mut ureq::http::Response<ureq::Body>) -> Result<Option<String>, Error> {
+fn is_not_found(response: &mut ureq::http::Response<ureq::Body>) -> Result<bool, Error> {
     let redirected = response
         .headers()
         .get("location")
@@ -438,8 +437,7 @@ fn read_body(response: &mut ureq::http::Response<ureq::Body>) -> Result<Option<S
         .body_mut()
         .read_to_string()
         .map_err(|_| Error::Network)?;
-    let missing = missing || body.to_lowercase().contains("page not found");
-    Ok((!missing).then_some(body))
+    Ok(missing || body.to_lowercase().contains("page not found"))
 }
 
 /// A rejected token is a refusal here: it was issued moments ago.

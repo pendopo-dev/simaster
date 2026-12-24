@@ -10,10 +10,10 @@ description: Check in your group, record attendance, and fill in your KKN logboo
 - [Fill in your logbook](./logbook.mdx) without clicking through the website.
 - [Make a report](./logbook.mdx#make-a-report) you can print, or a calendar file.
 
-<Callout title="Good to know">
-  These commands are based on a community KKN tool and have not been tested
-  against live SIMASTER yet. Use `--dry-run`, and check the result on the
-  SIMASTER website.
+<Callout>
+  Reading your logbook, hours, and reports works with live SIMASTER. Commands
+  that change data have not been tested there yet. Use `--dry-run` first, and
+  check the result on the SIMASTER website.
 </Callout>
 
 ## Set up once
@@ -46,7 +46,7 @@ Use your own site's numbers. For groups with more than one site, see [Save your 
 
 ### 3. Set your UGM ID client
 
-Only check-in needs this. The logbook works without it. See [UGM ID client](./check-in.mdx#ugm-id-client).
+Only `check-in` and `status` need this, and simaster can't give you one. The logbook, hours, reports, and attendance work without it. See [UGM ID client](./check-in.mdx#ugm-id-client).
 
 ## Every day
 
@@ -83,11 +83,11 @@ Each command that changes data shows what it will send and asks before sending i
 
 Commands that change data in SIMASTER share these options:
 
-| Option          | Description                                                                        |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `--allow-write` | Allow the change. Without it, the command stops with exit code `7`.                |
-| `--dry-run`     | Print what you asked for without contacting SIMASTER. It doesn't check refs exist. |
-| `--yes`         | Skip the confirmation. Required with `--json` or without a terminal.               |
+| Option          | Description                                                                    |
+| --------------- | ------------------------------------------------------------------------------ |
+| `--allow-write` | Allow the change. Without it, the command stops with exit code `7`.            |
+| `--dry-run`     | Show what would be sent, without sending it. Only `attend` reads your logbook. |
+| `--yes`         | Skip the confirmation. Required with `--json` or without a terminal.           |
 
 ## What it doesn't do
 

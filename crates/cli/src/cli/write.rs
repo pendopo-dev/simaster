@@ -11,7 +11,7 @@ pub(super) struct WriteArgs {
     /// Allow this command to change data in SIMASTER.
     #[arg(long)]
     allow_write: bool,
-    /// Print what would be sent, without contacting SIMASTER.
+    /// Print what would be sent, without sending it.
     #[arg(long)]
     pub(super) dry_run: bool,
     /// Skip the confirmation.
@@ -22,7 +22,7 @@ pub(super) struct WriteArgs {
 impl WriteArgs {
     /// Refuse a write that was not allowed or that nobody could confirm.
     ///
-    /// Run this before contacting SIMASTER. A dry run always passes.
+    /// Run this before contacting SIMASTER. A dry run always passes, because it never sends the change.
     pub(super) fn check(&self, json: bool) -> Result<(), Error> {
         if self.dry_run {
             return Ok(());

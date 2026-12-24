@@ -300,6 +300,11 @@ fn kkn_writes_are_refused_without_allow_write_or_confirmation() {
 fn kkn_dry_run_reports_the_change_without_a_session() {
     for args in KKN_WRITES {
         let (code, value) = run_kkn_write(args, &["--dry-run"]);
+        // Attendance reads the logbook to show which activities it would record.
+        if args[1] == "attend" {
+            assert_eq!(value["error"]["code"], "AUTH_REQUIRED");
+            continue;
+        }
         assert_eq!(code, Some(0), "{args:?}: {value}");
         assert_eq!(value["data"]["dry_run"], true);
         assert_eq!(value["meta"]["source"], "local");
@@ -436,12 +441,12 @@ fn kkn_uses_saved_sites_and_account() {
 
     std::fs::write(
         dir.join("sessions").join("web.json"),
-        r#"{"username":"bob.mock","cookie":"mock-cookie"}"#,
+        r#"{"username":"unmapped.mock","cookie":"mock-cookie"}"#,
     )
     .unwrap();
     let (code, value) = run(&["kkn", "attend", "--today", "--dry-run"]);
-    assert_eq!(code, Some(0), "{value}");
-    assert_eq!(value["data"]["location"]["latitude"], -7.95);
+    assert_eq!(code, Some(1), "{value}");
+    assert_eq!(value["error"]["code"], "INVALID_INPUT");
 
     let (_, logout) = run(&["auth", "logout"]);
     assert_eq!(logout["data"]["removed"], true);

@@ -5,7 +5,7 @@ description: Check in yourself or your whole KKN group at a checkpoint, and see 
 
 One person can check in the whole group. Only that person signs in. Groupmates don't share their passwords.
 
-<Callout title="Good to know">
+<Callout>
   Only check in people who have given you their consent and are at the site.
 </Callout>
 
@@ -59,6 +59,8 @@ alice.ugm  checked in      Desa A      2026-07-02 08:00
 bob.ugm    not checked in  -           -
 ```
 
+SIMASTER gives the same answer for a username it doesn't know, so check the spelling if someone who checked in shows as `not checked in`.
+
 To list only the people who are still missing:
 
 ```bash title="Terminal"
@@ -104,7 +106,9 @@ simaster kkn check-in --checkpoint 12345 --latitude -7.93 --longitude 110.27 --a
 
 ## UGM ID client
 
-`kkn status` and `kkn check-in` use a different SIMASTER service that needs a UGM ID client. simaster doesn't include one. Set your own in the environment:
+`kkn status` and `kkn check-in` use a different SIMASTER service that needs a UGM ID client: an ID and a secret that UGM issues to an app. simaster doesn't include one, and we don't know of a way for students to request one. Without a client, check in with the official SIMASTER app. Everything else in `simaster kkn` still works.
+
+If you have a client, set it in the environment:
 
 ```bash title="Terminal"
 export SIMASTER_CLIENT_ID=...
@@ -120,7 +124,6 @@ The client asks for broad access, including changes to your account data. Only u
 
 | What you see                        | What to do                                                                                            |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `not found` in `kkn status`         | SIMASTER doesn't recognize the username. Check the spelling.                                          |
 | `no saved KKN sites`                | [Create `kkn.json`](#save-your-sites) at the path in the message.                                     |
 | `SIMASTER_CLIENT_ID is not set`     | Set your [UGM ID client](#ugm-id-client).                                                             |
 | `did not accept the saved password` | Run `simaster auth login --save-password` again.                                                      |

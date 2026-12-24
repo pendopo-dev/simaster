@@ -1,7 +1,8 @@
 //! UGM ID (`oauth.simaster.ugm.ac.id`) access tokens for the vNext gateway.
 //!
 //! Provenance: prior-art client `Andhiki/sedang-kkn` (`src/utils/oauth.py`),
-//! read on 2026-12-24. Status: `unverified`, `live-tested: no`.
+//! read on 2026-12-24. Status: `unverified`,
+//! `live-tested`: sign-in with an already approved client on 2026-12-24.
 //!
 //! The caller supplies the OAuth client; none ships with this library. Tokens
 //! live in memory only and are never logged.

@@ -7,7 +7,7 @@ use tiny_http::{Header, Method, Response, Server};
 
 use super::{
     checkpoint::{
-        ActiveSession, CheckInOutcome, CheckInTarget, Checkpoint, LocationsConfig, SessionStatus,
+        ActiveSession, CheckInOutcome, CheckInTarget, Checkpoint, LocationsConfig,
         validate_username,
     },
     *,
@@ -160,7 +160,7 @@ fn logbook_reads_programs_entries_and_assisted_activities() {
         serde_json::json!({
             "ref": "1.1.1", "title": "Rapat (tim peta)", "date": "2026-07-02",
             "time": "07:00-08:30", "duration_minutes": 90, "status": "Sudah Presensi",
-            "attended": true, "attendable": false, "editable": false,
+            "attended": true, "approved": false, "attendable": false, "editable": false,
         })
     );
     assert_eq!(value[1]["title"], "Wawancara Warga");
@@ -176,7 +176,7 @@ fn logbook_reads_programs_entries_and_assisted_activities() {
     let hours = logbook.hours();
     assert_eq!(hours.own.attended_minutes, 90);
     assert_eq!(hours.own.unattended_minutes, 210);
-    assert_eq!(hours.assisted.unattended_minutes, 120);
+    assert_eq!(hours.assisted.approved_minutes, 120);
 }
 
 #[test]
@@ -419,7 +419,10 @@ fn checkpoint_checks_in_multiple_students_and_maps_unknown_checkpoints() {
             ),
             Exchange {
                 status: 404,
-                ..get("/vnext/v1/checkpoint/get_active_session/typo.mock", "")
+                ..get(
+                    "/vnext/v1/checkpoint/get_active_session/idle.mock",
+                    r#"{"detail":"ACTIVE_SESSION_NOT_FOUND"}"#,
+                )
             },
             Exchange {
                 status: 302,
@@ -432,29 +435,23 @@ fn checkpoint_checks_in_multiple_students_and_maps_unknown_checkpoints() {
         ],
     );
     let service = Checkpoint::at(&origin, AccessToken("mock-token".to_owned())).unwrap();
-    assert_eq!(
-        service.session_status("alice.mock").unwrap(),
-        SessionStatus::NotCheckedIn
-    );
+    assert_eq!(service.active_session("alice.mock").unwrap(), None);
     service.check_in("alice.mock", 123, HERE).unwrap();
     assert_eq!(
-        service.session_status("alice.mock").unwrap(),
-        SessionStatus::CheckedIn(ActiveSession {
+        service.active_session("alice.mock").unwrap(),
+        Some(ActiveSession {
             location: Some("Desa Mock".to_owned()),
             checked_in_at: Some("2026-07-02 08:00:00".to_owned()),
         })
     );
     assert_eq!(
-        service.session_status("bob.mock").unwrap(),
-        SessionStatus::CheckedIn(ActiveSession {
+        service.active_session("bob.mock").unwrap(),
+        Some(ActiveSession {
             location: Some("Desa Mock".to_owned()),
             checked_in_at: Some("2026-07-02 07:55:00".to_owned()),
         })
     );
-    assert_eq!(
-        service.session_status("typo.mock").unwrap(),
-        SessionStatus::NotFound
-    );
+    assert_eq!(service.active_session("idle.mock").unwrap(), None);
     assert!(matches!(
         service.check_in("alice.mock", 404, HERE),
         Err(Error::NotFound(_))

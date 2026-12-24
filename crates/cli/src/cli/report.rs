@@ -35,9 +35,21 @@ fn rows(logbook: &Logbook) -> Vec<Row<'_>> {
     own.chain(assisted).collect()
 }
 
-pub(super) fn html(logbook: &Logbook, generated_at: DateTime) -> String {
+pub(super) fn html(logbook: &Logbook, student: &str, generated_at: DateTime) -> String {
     let rows = rows(logbook);
-    let attended = rows.iter().filter(|row| row.activity.attended).count();
+    let count = |wanted: fn(&Activity) -> bool| {
+        let matching = rows.iter().filter(|row| wanted(row.activity));
+        let minutes: u32 = matching
+            .clone()
+            .filter_map(|row| row.activity.duration_minutes)
+            .sum();
+        format!(
+            "{} kegiatan ({} jam {} menit)",
+            matching.count(),
+            minutes / 60,
+            minutes % 60
+        )
+    };
     let mut body = String::new();
     for row in &rows {
         let activity = row.activity;
@@ -72,11 +84,14 @@ table {{ border-collapse: collapse; width: 100%; font-size: 0.875rem; }}
 th, td {{ border: 1px solid #bbb; padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }}
 thead {{ display: table-header-group; }}
 tr {{ break-inside: avoid; }}
+td:nth-child(5), td:nth-child(6), td:nth-child(7) {{ white-space: nowrap; }}
 </style>
 </head>
 <body>
 <h1>Laporan Kegiatan KKN</h1>
-<p>Dibuat {} WIB. {} kegiatan: {attended} sudah presensi, {} belum.</p>
+<p>{}</p>
+<p>Total {}. Sudah presensi: {}. Persetujuan DPL: {}. Belum presensi: {}.</p>
+<p>Dibuat {} WIB.</p>
 <table>
 <thead><tr><th>Program</th><th>Tipe</th><th>Entri</th><th>Kegiatan</th><th>Tanggal</th><th>Waktu</th><th>Durasi</th><th>Status</th></tr></thead>
 <tbody>
@@ -85,14 +100,17 @@ tr {{ break-inside: avoid; }}
 </body>
 </html>
 "#,
+        escape_html(student),
+        count(|_| true),
+        count(|activity| activity.attended),
+        count(|activity| activity.approved),
+        count(|activity| !activity.attended && !activity.approved),
         generated_at.strftime("%Y-%m-%d %H:%M"),
-        rows.len(),
-        rows.len() - attended,
     )
 }
 
 /// An iCalendar file of the attended activities. One without a printed start is left out.
-pub(super) fn ics(logbook: &Logbook) -> String {
+pub(super) fn ics(logbook: &Logbook, generated_at: DateTime) -> String {
     let mut out = String::new();
     let mut line = |text: &str| {
         // RFC 5545 folds lines at 75 octets, counting the leading space.
@@ -122,8 +140,14 @@ pub(super) fn ics(logbook: &Logbook) -> String {
                 .to_string()
         };
         line("BEGIN:VEVENT");
-        line(&format!("UID:{}-{}@simaster", stamp(start), activity.r#ref));
-        line(&format!("DTSTAMP:{}", stamp(start)));
+        // Refs are positions, so they can't identify an event across exports.
+        line(&format!(
+            "UID:{}-{}-{}@simaster",
+            stamp(start),
+            slug(row.program),
+            slug(&activity.title)
+        ));
+        line(&format!("DTSTAMP:{}", stamp(generated_at)));
         line(&format!("DTSTART:{}", stamp(start)));
         if let Some(minutes) = activity.duration_minutes {
             line(&format!("DURATION:PT{minutes}M"));
@@ -137,6 +161,14 @@ pub(super) fn ics(logbook: &Logbook) -> String {
     }
     line("END:VCALENDAR");
     out
+}
+
+fn slug(text: &str) -> String {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join("-")
 }
 
 fn escape_html(text: &str) -> String {

@@ -152,12 +152,13 @@ Each activity has:
 | `duration_minutes` | Duration in minutes, or `null`                                           |
 | `status`           | The label SIMASTER shows, like `Sudah Presensi`                          |
 | `attended`         | `true` when attendance is recorded                                       |
+| `approved`         | `true` when your DPL approved it without a recorded attendance           |
 | `attendable`       | `true` when SIMASTER offers attendance for it                            |
 | `editable`         | `true` when SIMASTER offers editing for it                               |
 
 ### `kkn hours`
 
-`own` and `assisted`, each with `attended_minutes` and `unattended_minutes`. Activities without a duration count as zero.
+`own` and `assisted`, each with `attended_minutes`, `approved_minutes`, and `unattended_minutes`. Activities without a duration count as zero.
 
 ### `kkn members`
 
@@ -173,10 +174,10 @@ An array of groupmates with `name`, `nim`, `group`, and `selected`.
 
 ### `kkn attend`
 
-`dry_run`, `location`, `recorded`, and `already_attended`. The last two are arrays with `ref` and `title`. A dry run has `requested`, an array of refs, `due`, or `today`, instead of those two.
+`dry_run`, `location`, `recorded`, and `already_attended`. The last two are arrays with `ref` and `title`. A dry run has `requested` instead of `recorded`.
 
 ### `kkn status`, `kkn check-in`
 
-`kkn status` returns an array of accounts with `username`, `status` (`checked_in`, `not_checked_in`, or `not_found`), and `session`. `session` is `null` or has `location` and `checked_in_at`, both of which can be `null`.
+`kkn status` returns an array of accounts with `username`, `status` (`checked_in` or `not_checked_in`), and `session`. `session` is `null` or has `location` and `checked_in_at`, both of which can be `null`.
 
 `kkn check-in` returns `dry_run` and `results`, an array of per-account entries with `username`, `site` (the name in `kkn.json`, or `null`), `checkpoint`, `location`, `status` (`dry_run`, `checked_in`, or `already_checked_in`), and `session`.

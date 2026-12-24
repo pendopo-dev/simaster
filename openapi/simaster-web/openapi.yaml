@@ -19,10 +19,11 @@ info:
       behavior is observed, not guaranteed.
     - `x-live-tested: true` means the behavior was observed in captured
       traffic: user-supplied HAR captures from 2026-11-11, recorded with
-      authorization in issue #52. `x-live-tested: false` marks prior-art
+      authorization in issue #52, or, for KKN reads, an authorized run of this
+      client on 2026-12-24 (issue #87). `x-live-tested: false` marks prior-art
       claims only. Sanitized fixtures and contract tests land with the M3
-      read adapters (issue #40); until then these captures are the only
-      recorded evidence.
+      read adapters (issue #40); until then these are the only recorded
+      evidence.
     - Responses are **HTML fragments, not JSON**. Data extraction requires HTML
       parsing; there is no observed JSON envelope on this surface.
     - Authentication is a CAS v1 login form (`sso.ugm.ac.id`), followed by a

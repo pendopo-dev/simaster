@@ -7,7 +7,7 @@ get:
     address of the program list data.
   x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/kkn.py, read 2026-12-24 (issue #87)"
   x-status: unverified
-  x-live-tested: false
+  x-live-tested: true
   parameters:
     - name: token
       in: path

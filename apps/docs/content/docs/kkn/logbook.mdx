@@ -16,11 +16,11 @@ simaster kkn logbook
 ```text title="Output"
 1  Pemetaan Potensi Desa
   1.1  2026-07-02  Survei Lapangan
-    1.1.1   2026-07-02 07:00-08:30   1h30m  Sudah Presensi  Rapat (tim peta)
-    1.1.2   2026-07-03 09:00-10:30   1h30m  Belum Presensi  Wawancara Warga
+    1.1.1   2026-07-02 07:00-08:30   1h30m  Sudah Presensi   Rapat (tim peta)
+    1.1.2   2026-07-03 09:00-10:30   1h30m  Belum Presensi   Wawancara Warga
 Assisted
   a1  2026-07-03  Kelas Digital (Mahasiswa Dua)
-    a1.1    2026-07-03 13:00-15:00   2h00m  Belum Presensi  Pendampingan
+    a1.1    2026-07-03 13:00-15:00   2h00m  Persetujuan DPL  Pendampingan
 ```
 
 The number in front of each line is its ref. Other commands take these refs:
@@ -32,7 +32,7 @@ The number in front of each line is its ref. Other commands take these refs:
 | `1.2.3` | The third activity of that entry                            |
 | `a1.2`  | The second activity of the first entry you assist (_bantu_) |
 
-Refs are positions. They can change when you add or remove something, so run `logbook` again before a write.
+Refs are positions. They can change when you or a groupmate adds, removes, or reschedules something, so run `logbook` again before a write.
 
 ## Count your hours
 
@@ -41,10 +41,12 @@ simaster kkn hours
 ```
 
 ```text title="Output"
-PROGRAMS  ATTENDED  UNATTENDED
-Own          1h30m       1h30m
-Assisted     0h00m       2h00m
+PROGRAMS  ATTENDED  DPL APPROVED  UNATTENDED
+Own          1h30m         0h00m       1h30m
+Assisted     0h00m         2h00m       0h00m
 ```
+
+`DPL APPROVED` counts activities that SIMASTER marks `Persetujuan DPL`: your DPL approved them, and there is no recorded attendance.
 
 ## Add entries
 
@@ -56,7 +58,7 @@ simaster kkn entry add 1 --title "Survei lapangan" --date 2026-07-02 \
   --latitude -7.93 --longitude 110.27 --member 26/000001/PA/00001 --allow-write
 ```
 
-`members` lists the groupmates you can pass to `--member`. Repeat `--member` to add more than one. If SIMASTER hasn't opened the program's logbook yet, simaster stops and tells you.
+`members` lists the groupmates you can pass to `--member`. Repeat `--member` to add more than one. The list comes from SIMASTER's entry form, so it isn't available when a program is closed for new entries.
 
 To change an entry, pass only the fields you want to change. `--member` replaces the current list:
 
@@ -99,7 +101,13 @@ On `edit`, `--budget` keeps the activity's funding source, or uses UGM if there 
 simaster kkn attend --today --allow-write
 ```
 
-`--today` picks every activity without attendance that has started today. `--due` also picks the ones from earlier days. To choose activities yourself, pass their refs:
+`--today` picks every activity without attendance that has started today. `--due` also picks the ones from earlier days. Use `--dry-run` to see which ones it picks without recording anything:
+
+```bash title="Terminal"
+simaster kkn attend --today --dry-run
+```
+
+To choose activities yourself, pass their refs:
 
 ```bash title="Terminal"
 simaster kkn attend 1.2.3 a1.2 --allow-write
@@ -124,4 +132,4 @@ simaster kkn report --format html > kkn.html
 simaster kkn report --format ics > kkn.ics
 ```
 
-The HTML page lists every activity. To get a PDF, open it in a browser and print it. The calendar file has only activities with recorded attendance.
+The HTML page has your name, your total hours, and every activity. To get a PDF, open it in a browser and print it. The calendar file has only activities with recorded attendance.

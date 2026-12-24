@@ -3,7 +3,8 @@
 //! Provenance: prior-art client `Andhiki/sedang-kkn` (`src/utils/kkn.py`), read
 //! on 2026-12-24. Fixtures in `tests/fixtures/mock-kkn-*` are synthetic pages
 //! built from the selectors that client uses, not captures.
-//! Status: `unverified`, `live-tested: no`.
+//! Status: `unverified`. `live-tested`: reading the logbook on 2026-12-24;
+//! forms and writes never.
 //!
 //! Surfaces, all under `/kkn/kkn` (links carry opaque ids, so they are read
 //! from the page before and never stored):
@@ -31,6 +32,7 @@ const LANDING: &str = "/kkn/kkn";
 const PROGRAM_DATA: &str = "/kkn/kkn/logbook_program_data/";
 const ATTENDANCE: &str = "/kkn/kkn/logbook_kegiatan_presensi";
 const NOT_ATTENDED: &str = "Belum Presensi";
+const APPROVED: &str = "Persetujuan DPL";
 
 pub(super) const TITLE: &str = "dParam[judul]";
 pub(super) const DATE: &str = "dParam[pelaksanaan]";
@@ -87,7 +89,13 @@ pub(super) fn fetch_entry_form(
     target: EntryTarget,
 ) -> Result<(Form, Vec<Member>), Error> {
     let link = match target {
-        EntryTarget::New(program) => add_link(&fetch_program_page(web, program)?)?,
+        EntryTarget::New(program) => {
+            add_link(&fetch_program_page(web, program)?).ok_or_else(|| {
+                Error::InvalidInput(format!(
+                    "program {program} is closed for new entries, so it has no entry form or groupmate list"
+                ))
+            })?
+        }
         EntryTarget::Existing(entry) => find_entry(web, entry)?.edit_link.ok_or_else(|| {
             Error::InvalidInput(format!("SIMASTER does not allow editing entry {entry}"))
         })?,
@@ -102,12 +110,10 @@ pub(super) fn fetch_entry_form(
 pub(super) fn fetch_activity_form(web: &mut Web, target: ActivityTarget) -> Result<Form, Error> {
     let link = match target {
         ActivityTarget::New(entry) => {
-            let activities = find_entry(web, entry)?.activities_link.ok_or_else(|| {
-                Error::InvalidInput(format!(
-                    "SIMASTER does not allow adding activities to entry {entry}"
-                ))
-            })?;
-            add_link(&Html::parse_document(&web.get_html(&activities)?))?
+            let closed =
+                || Error::InvalidInput(format!("entry {entry} is closed for new activities"));
+            let activities = find_entry(web, entry)?.activities_link.ok_or_else(closed)?;
+            add_link(&Html::parse_document(&web.get_html(&activities)?)).ok_or_else(closed)?
         }
         ActivityTarget::Existing { entry, activity } => find_entry(web, entry)?
             .activities
@@ -292,14 +298,13 @@ fn logbook_link(html: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn add_link(document: &Html) -> Result<String, Error> {
+fn add_link(document: &Html) -> Option<String> {
     let sel = Selector::parse("a[title='Tambah'][href]").expect("valid selector");
     document
         .select(&sel)
         .next()
         .and_then(|link| link.attr("href"))
         .map(str::to_owned)
-        .ok_or_else(|| Error::InvalidInput("SIMASTER does not allow adding here".to_owned()))
 }
 
 /// The quoted string in an inline script that contains `marker`.
@@ -386,15 +391,27 @@ fn parse_assisted(document: &Html) -> Result<Vec<AssistedEntry>, Error> {
                 activities: Vec::new(),
             });
         } else if !numbered && cells.len() == 2 {
-            let position = entries.len();
+            let position = ActivityRef::Assisted {
+                entry: entries.len(),
+                activity: 0,
+            };
             let entry = entries.last_mut().ok_or(Error::Upstream(
                 "assisted activity without an entry in SIMASTER web HTML",
             ))?;
-            let activity = ActivityRef::Assisted {
-                entry: position,
-                activity: entry.activities.len() + 1,
+            entry.activities.push(parse_activity(cells[1], position));
+        }
+    }
+    // SIMASTER lists an entry's assisted activities in a different order on each
+    // request, so number them by schedule. Otherwise a ref could name another activity.
+    for (index, entry) in entries.iter_mut().enumerate() {
+        entry.activities.sort_by(|a, b| {
+            (a.starts_at, &a.time, &a.title).cmp(&(b.starts_at, &b.time, &b.title))
+        });
+        for (position, activity) in entry.activities.iter_mut().enumerate() {
+            activity.r#ref = ActivityRef::Assisted {
+                entry: index + 1,
+                activity: position + 1,
             };
-            entry.activities.push(parse_activity(cells[1], activity));
         }
     }
     Ok(entries)
@@ -433,6 +450,7 @@ fn parse_activity(cell: ElementRef<'_>, position: ActivityRef) -> Activity {
         }),
         duration_minutes: duration.and_then(parse_minutes),
         attended: status.contains("Sudah Presensi"),
+        approved: status == APPROVED,
         attendable: attendance_link.is_some(),
         editable: edit_link.is_some(),
         status,

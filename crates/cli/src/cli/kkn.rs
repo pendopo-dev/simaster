@@ -5,7 +5,7 @@ use std::{
     io::{self, IsTerminal},
 };
 
-use clap::{Args, Subcommand, ValueEnum};
+use clap::{Args, Subcommand, ValueEnum, builder::NonEmptyStringValueParser};
 use jiff::civil::{Date, DateTime};
 use serde::Serialize;
 use simaster::{
@@ -16,9 +16,10 @@ use simaster::{
         Selection,
         checkpoint::{
             ActiveSession, CheckInEntry, CheckInOutcome, CheckInTarget, Checkpoint,
-            LocationsConfig, SessionStatus, validate_username,
+            LocationsConfig, validate_username,
         },
     },
+    profile,
 };
 
 use crate::{
@@ -33,6 +34,7 @@ use crate::{
 };
 
 const WRITE_EXIT_CODES: &str = "Exit codes: 1 local IO, configuration, invalid input, cancelled, or not found, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied or change rejected, 7 --allow-write is missing.";
+const CLIENT_DOCS: &str = "https://pendopo-dev.github.io/simaster/docs/kkn/check-in#ugm-id-client";
 const OAUTH_HELP: &str = "Needs your own UGM ID client in SIMASTER_CLIENT_ID, SIMASTER_CLIENT_SECRET, and SIMASTER_REDIRECT_URI. Signs in with your saved password, or asks for it, and approves the client's access for you.";
 
 #[derive(Debug, Args)]
@@ -119,10 +121,10 @@ enum EntryCommand {
     Add {
         /// Program ref, like 1.
         program: ProgramRef,
-        #[arg(long)]
+        #[arg(long, value_parser = NonEmptyStringValueParser::new())]
         title: String,
         /// Date, like 2026-07-02.
-        #[arg(long)]
+        #[arg(long, value_parser = calendar_date)]
         date: Date,
         #[command(flatten)]
         location: LocationArgs,
@@ -147,10 +149,10 @@ enum EntryCommand {
 #[derive(Debug, Args)]
 #[group(required = true, multiple = true)]
 struct EntryFields {
-    #[arg(long)]
+    #[arg(long, value_parser = NonEmptyStringValueParser::new())]
     title: Option<String>,
     /// Date, like 2026-07-02.
-    #[arg(long)]
+    #[arg(long, value_parser = calendar_date)]
     date: Option<Date>,
     /// Latitude in decimal degrees.
     #[arg(long, allow_negative_numbers = true, value_parser = latitude, requires = "longitude")]
@@ -170,7 +172,7 @@ enum ActivityCommand {
     Add {
         /// Entry ref, like 1.2.
         entry: EntryRef,
-        #[arg(long)]
+        #[arg(long, value_parser = NonEmptyStringValueParser::new())]
         title: String,
         /// Start in WIB, like 2026-07-02T09:00.
         #[arg(long, value_name = "DATETIME", value_parser = wib_minute)]
@@ -187,9 +189,9 @@ enum ActivityCommand {
         /// Funding from UGM, in rupiah.
         #[arg(long, value_name = "RUPIAH", default_value_t = 0)]
         budget: u64,
-        #[arg(long)]
+        #[arg(long, value_parser = NonEmptyStringValueParser::new())]
         description: String,
-        #[arg(long)]
+        #[arg(long, value_parser = NonEmptyStringValueParser::new())]
         result: String,
         #[command(flatten)]
         write: WriteArgs,
@@ -210,7 +212,7 @@ enum ActivityCommand {
 #[derive(Debug, Args)]
 #[group(required = true, multiple = true)]
 struct ActivityFields {
-    #[arg(long)]
+    #[arg(long, value_parser = NonEmptyStringValueParser::new())]
     title: Option<String>,
     /// Start in WIB, like 2026-07-02T09:00.
     #[arg(long, value_name = "DATETIME", value_parser = wib_minute)]
@@ -227,9 +229,9 @@ struct ActivityFields {
     /// Funding in rupiah. Keeps the funding source, or uses UGM if there is none.
     #[arg(long, value_name = "RUPIAH")]
     budget: Option<u64>,
-    #[arg(long)]
+    #[arg(long, value_parser = NonEmptyStringValueParser::new())]
     description: Option<String>,
-    #[arg(long)]
+    #[arg(long, value_parser = NonEmptyStringValueParser::new())]
     result: Option<String>,
 }
 
@@ -326,6 +328,15 @@ struct AttendReport {
     already_attended: Vec<AttendedActivity>,
 }
 
+/// What `kkn attend` would send.
+#[derive(Serialize)]
+struct AttendDryRun {
+    dry_run: bool,
+    location: Coordinates,
+    requested: Vec<AttendedActivity>,
+    already_attended: Vec<AttendedActivity>,
+}
+
 /// An activity without its status, which was read before attendance was sent.
 #[derive(Serialize)]
 struct AttendedActivity {
@@ -336,7 +347,7 @@ struct AttendedActivity {
 #[derive(Serialize)]
 struct CheckpointStatus {
     username: String,
-    /// `checked_in`, `not_checked_in`, or `not_found`.
+    /// `checked_in` or `not_checked_in`.
     status: &'static str,
     session: Option<ActiveSession>,
 }
@@ -362,10 +373,14 @@ pub fn run(kkn: Kkn, json: bool) -> Result<(), Error> {
             print(&members, "web", json, |members| format_members(members))
         }
         KknCommand::Report { format } => {
-            let logbook = kkn::logbook(&mut Web::open()?)?;
+            let mut web = Web::open()?;
+            let logbook = kkn::logbook(&mut web)?;
             let (name, content) = match format {
-                ReportFormat::Html => ("html", report::html(&logbook, kkn::now())),
-                ReportFormat::Ics => ("ics", report::ics(&logbook)),
+                ReportFormat::Html => {
+                    let student = profile::whoami(&mut web)?.name;
+                    ("html", report::html(&logbook, &student, kkn::now()))
+                }
+                ReportFormat::Ics => ("ics", report::ics(&logbook, kkn::now())),
             };
             if json {
                 output::print_json(&output::envelope(
@@ -521,7 +536,7 @@ fn run_draft(
         changes,
     };
     if write.dry_run {
-        return print_local(&report(true, requested), json, format_write);
+        return print_local(&report(true, requested), json, Vec::new(), format_write);
     }
     let mut web = Web::open()?;
     let draft = draft(&mut web)?;
@@ -546,33 +561,36 @@ fn run_attend(
     } else {
         Selection::Refs(selection.activities)
     };
-    if write.dry_run {
-        let requested = match &selection {
-            Selection::Due => vec!["due".to_owned()],
-            Selection::Today => vec!["today".to_owned()],
-            Selection::Refs(refs) => refs.iter().map(ToString::to_string).collect(),
-        };
-        let report = serde_json::json!({
-            "dry_run": true,
-            "location": location,
-            "requested": requested,
-        });
-        return print_local(&report, json, |_| {
-            format!(
-                "Dry run: would record attendance for {} at {location}.\n",
-                requested.join(", ")
-            )
-        });
-    }
     let mut web = Web::open()?;
     let logbook = kkn::logbook(&mut web)?;
     let selected = kkn::select(&logbook, &selection, kkn::now())?;
+    let unscheduled = refs(&selected.unscheduled);
+    let mut warnings = Vec::new();
+    if !unscheduled.is_empty() {
+        warnings.push(format!(
+            "skipped activities without a readable start time: {}",
+            unscheduled.join(", ")
+        ));
+    }
+    if write.dry_run {
+        let mut summary = format!("Dry run: would record attendance at {location}:\n");
+        format_activities(&mut summary, &selected.unattended);
+        if selected.unattended.is_empty() {
+            summary = "Dry run: no activities need attendance.\n".to_owned();
+        }
+        let report = AttendDryRun {
+            dry_run: true,
+            location,
+            requested: attended(selected.unattended),
+            already_attended: attended(selected.already_attended),
+        };
+        return print_with_warnings(&report, "web", json, warnings, |_| summary);
+    }
     if !selected.unattended.is_empty() {
         let mut summary = format!("Record attendance at {location}:\n");
         format_activities(&mut summary, &selected.unattended);
         write.confirm(&summary)?;
     }
-    let unscheduled = refs(&selected.unscheduled);
     let mut recorded = Vec::new();
     let mut rejected = Vec::new();
     for activity in selected.unattended {
@@ -599,13 +617,6 @@ fn run_attend(
             recorded: refs(&recorded),
             unscheduled,
         });
-    }
-    let mut warnings = Vec::new();
-    if !unscheduled.is_empty() {
-        warnings.push(format!(
-            "skipped activities without a readable start time: {}",
-            unscheduled.join(", ")
-        ));
     }
     let report = AttendReport {
         dry_run: false,
@@ -642,14 +653,14 @@ fn run_status(targets: &TargetArgs, login: &LoginArgs, json: bool) -> Result<(),
         .unwrap_or_else(|| vec![operator])
         .into_iter()
         .map(|username| {
-            let (status, session) = match service.session_status(&username)? {
-                SessionStatus::CheckedIn(session) => ("checked_in", Some(session)),
-                SessionStatus::NotCheckedIn => ("not_checked_in", None),
-                SessionStatus::NotFound => ("not_found", None),
-            };
+            let session = service.active_session(&username)?;
             Ok(CheckpointStatus {
                 username,
-                status,
+                status: if session.is_some() {
+                    "checked_in"
+                } else {
+                    "not_checked_in"
+                },
                 session,
             })
         })
@@ -678,7 +689,13 @@ fn run_check_in(
                 .map(|target| CheckInEntry::new(target, CheckInOutcome::DryRun, None))
                 .collect(),
         };
-        return print_local(&report, json, |_| {
+        // The dry run needs no client, but the real check-in would stop here.
+        let warnings = oauth_client()
+            .err()
+            .map(|err| err.message())
+            .into_iter()
+            .collect();
+        return print_local(&report, json, warnings, |_| {
             format!("Dry run. {}", format_targets(&operator, &targets))
         });
     }
@@ -707,7 +724,8 @@ fn saved_sites() -> Result<LocationsConfig, Error> {
         .ok_or(simaster::Error::Storage)?
         .join("kkn.json");
     match fs::read_to_string(&path) {
-        Ok(raw) => Ok(LocationsConfig::parse_json(&raw)?),
+        Ok(raw) => LocationsConfig::parse_json(&raw)
+            .map_err(|err| Error::Config(format!("{}: {err}", path.display()))),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Err(Error::Config(format!(
             "no saved KKN sites; create {}",
             path.display()
@@ -739,7 +757,10 @@ impl TargetArgs {
         let mut named = Vec::with_capacity(self.users.len());
         for user in &self.users {
             validate_username(user)?;
-            if !named.contains(user) {
+            if !named
+                .iter()
+                .any(|other: &String| other.eq_ignore_ascii_case(user))
+            {
                 named.push(user.clone());
             }
         }
@@ -798,7 +819,7 @@ fn oauth_client() -> Result<oauth::Client, Error> {
             .ok()
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
-            .ok_or_else(|| Error::Config(format!("{name} is not set")))
+            .ok_or_else(|| Error::Config(format!("{name} is not set; see {CLIENT_DOCS}")))
     };
     Ok(oauth::Client {
         id: read("SIMASTER_CLIENT_ID")?,
@@ -853,6 +874,10 @@ fn degrees(raw: &str, limit: f64) -> Result<f64, String> {
         .ok_or_else(|| format!("expected decimal degrees between -{limit} and {limit}"))
 }
 
+fn calendar_date(raw: &str) -> Result<Date, String> {
+    Date::strptime("%Y-%m-%d", raw).map_err(|_| "expected a date like 2026-07-02".to_owned())
+}
+
 /// Only a plain WIB minute, so a missing time or another offset is never misread.
 fn wib_minute(raw: &str) -> Result<DateTime, String> {
     DateTime::strptime("%Y-%m-%dT%H:%M", raw)
@@ -896,13 +921,18 @@ fn print_with_warnings<T: Serialize>(
 fn print_local<T: Serialize>(
     data: &T,
     json: bool,
+    warnings: Vec<String>,
     format: impl FnOnce(&T) -> String,
 ) -> Result<(), Error> {
     if json {
-        output::print_json(&output::local_envelope(data, "local"))
-    } else {
-        output::print_text(format(data))
+        let mut envelope = output::local_envelope(data, "local");
+        envelope.meta.warnings = warnings;
+        return output::print_json(&envelope);
     }
+    for warning in warnings {
+        eprintln!("warning: {warning}");
+    }
+    output::print_text(format(data))
 }
 
 fn format_logbook(logbook: &Logbook) -> String {
@@ -937,26 +967,28 @@ fn format_activities(out: &mut String, activities: &[Activity]) {
     for activity in activities {
         let _ = writeln!(
             out,
-            "    {:<7} {:<10} {:<11} {:>7}  {:<15} {}",
+            "    {:<7} {:<10} {:<11} {:>7}  {:<15}  {}",
             activity.r#ref.to_string(),
             activity.date.as_deref().unwrap_or("-"),
             activity.time.as_deref().unwrap_or("-"),
             activity
                 .duration_minutes
                 .map_or_else(|| "-".to_owned(), format_minutes),
-            activity.status,
+            // The table drops the time SIMASTER adds, as in `Sudah Presensi (02/07/2026 08:00)`.
+            activity.status.split(" (").next().unwrap_or_default(),
             activity.title
         );
     }
 }
 
 fn format_hours(hours: &HoursSummary) -> String {
-    let mut out = String::from("PROGRAMS  ATTENDED  UNATTENDED\n");
+    let mut out = String::from("PROGRAMS  ATTENDED  DPL APPROVED  UNATTENDED\n");
     let mut row = |name: &str, hours: &Hours| {
         let _ = writeln!(
             out,
-            "{name:<9} {:>8}  {:>10}",
+            "{name:<9} {:>8}  {:>12}  {:>10}",
             format_minutes(hours.attended_minutes),
+            format_minutes(hours.approved_minutes),
             format_minutes(hours.unattended_minutes)
         );
     };
@@ -988,7 +1020,13 @@ fn format_members(members: &[Member]) -> String {
 }
 
 fn format_changes(report: &WriteReport<'_>) -> String {
-    let mut out = format!("{} {}\n", report.operation.replace('_', " "), report.target);
+    let action = match report.operation {
+        "add_entry" => "add an entry to program",
+        "edit_entry" => "edit entry",
+        "add_activity" => "add an activity to entry",
+        _ => "edit activity",
+    };
+    let mut out = format!("{action} {}\n", report.target);
     for change in report.changes {
         let _ = match &change.previous {
             Some(previous) if *previous != change.value => {
