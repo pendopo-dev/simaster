@@ -1,0 +1,52 @@
+---
+title: EDOM
+description: Fill in your lecturer evaluations from the terminal.
+prompts:
+  - 'Use simaster to rate all my lecturers "Sangat Baik".'
+  - "Use simaster to list the lecturers I still have to evaluate."
+  - 'Use simaster to rate my Basis Data lecturer "Sangat Baik" and everyone else "Baik".'
+---
+
+`simaster edom` fills in your lecturer evaluations (EDOM) with one command instead of a form per lecturer.
+
+<Callout>
+  Filling in evaluations has not been tested with live SIMASTER yet. Use
+  `--dry-run` first, then submit one evaluation and check it on the SIMASTER
+  website before you submit the rest.
+</Callout>
+
+## See what is left
+
+```bash title="Terminal"
+simaster edom list
+```
+
+Evaluations marked `pending` still have a form to fill in. If no evaluation period is open, you get a `NOT_FOUND` error.
+
+## Fill them in
+
+```bash title="Terminal"
+simaster edom fill --rating baik --dry-run
+simaster edom fill --rating baik --allow-write
+```
+
+This gives every question the same rating, for every pending evaluation. It shows the list and asks before sending anything.
+
+`--rating` is `sangat-baik`, `baik`, `cukup`, or `kurang`. There is no default: choose the one you mean, because your lecturers are judged on it.
+
+## Rate one lecturer differently
+
+Pass the numbers from `edom list`:
+
+```bash title="Terminal"
+simaster edom fill 3 --rating sangat-baik --allow-write
+simaster edom fill --rating baik --allow-write
+```
+
+The second command fills in the rest.
+
+## If it stops
+
+simaster stops at the first evaluation that fails and tells you which ones it submitted. Check the failed one on the SIMASTER website, then run the command again to continue.
+
+simaster doesn't write comments. If a form requires one, fill in that form on the website.

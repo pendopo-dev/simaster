@@ -7,7 +7,6 @@
 //! say so, and callers must get approval first.
 
 pub mod checkpoint;
-mod form;
 mod web;
 
 use std::{fmt, str::FromStr};
@@ -18,7 +17,7 @@ use jiff::{
 };
 use serde::Serialize;
 
-use crate::{Error, api::WIB, auth::web::Web, kkn::form::Form};
+use crate::{Error, api::WIB, auth::web::Web, form::Form};
 
 /// SIMASTER values one participant-hour (`JOK`) at Rp20.000.
 const RUPIAH_PER_PARTICIPANT_HOUR: u64 = 20_000;
@@ -228,6 +227,16 @@ pub fn members(web: &mut Web, target: EntryTarget) -> Result<Vec<Member>, Error>
     Ok(web::fetch_entry_form(web, target)?.1)
 }
 
+/// Set the change's field and record what it replaced.
+fn apply(form: &mut Form, change: Change) -> Change {
+    let previous = form
+        .get(change.name)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+    form.replace(change.name, vec![change.value.clone()]);
+    Change { previous, ..change }
+}
+
 /// Fill in an entry form without sending it.
 pub fn draft_entry(web: &mut Web, target: EntryTarget, input: &EntryInput) -> Result<Draft, Error> {
     let (mut form, members) = web::fetch_entry_form(web, target)?;
@@ -236,7 +245,7 @@ pub fn draft_entry(web: &mut Web, target: EntryTarget, input: &EntryInput) -> Re
         .into_iter()
         .map(|change| {
             if change.name != web::MEMBERS {
-                return Ok(form.apply(change));
+                return Ok(apply(&mut form, change));
             }
             let previous: Vec<_> = members
                 .iter()
@@ -291,7 +300,7 @@ pub fn draft_activity(
     let changes = input
         .changes()
         .into_iter()
-        .map(|change| form.apply(change))
+        .map(|change| apply(&mut form, change))
         .collect();
     if input.participants.is_some() || input.duration_minutes.is_some() {
         let number = |name| {
@@ -315,7 +324,7 @@ pub fn draft_activity(
 
 /// Send a draft. This changes data in SIMASTER and is never retried.
 pub fn submit(web: &mut Web, draft: &Draft) -> Result<(), Error> {
-    web::submit_form(web, &draft.form)
+    draft.form.submit(web)
 }
 
 /// Resolve a selection against the logbook. `now` is WIB wall-clock time.

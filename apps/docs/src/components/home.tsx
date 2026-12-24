@@ -1,5 +1,6 @@
 import Link from "fumadocs-core/link";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
+import { Prompts } from "@/components/prompts";
 import { Provider, type ProviderProps } from "@/components/provider";
 import { baseOptions } from "@/lib/layout.shared";
 import { base, docsRoute, repoUrl } from "@/lib/shared";
@@ -20,6 +21,12 @@ const links = [
     description: "JSON output and documented exit codes.",
     href: `${docsRoute}/scripting`,
   },
+];
+
+const prompts = [
+  `Install simaster from ${repoUrl}, help me sign in, then show my classes this week.`,
+  'Use simaster to rate all my lecturers "Sangat Baik".',
+  "Use simaster to record my KKN attendance for today.",
 ];
 
 const scheduleDemo = `DAY     TIME         CODE       CLASS  ROOM             COURSE
@@ -68,6 +75,7 @@ export function Home(props: ProviderProps) {
           </div>
         </section>
         <section className="mx-auto flex w-full max-w-(--fd-layout-width) flex-col gap-4 px-4 py-12">
+          <Prompts prompts={prompts} />
           <Terminal command={`cargo install --git ${repoUrl}`} />
           <Terminal command="simaster schedule today" output={scheduleDemo} />
           <Terminal command="simaster kkn hours" output={hoursDemo} />

@@ -1,17 +1,18 @@
 //! Reads an HTML form the way a browser would submit it.
 
 use scraper::{ElementRef, Html, Selector};
+use serde::Deserialize;
 
-use crate::{Error, kkn::Change};
+use crate::{Error, auth::web::Web};
 
-pub(super) struct Form {
-    pub(super) action: String,
+pub(crate) struct Form {
+    action: String,
     fields: Vec<(String, String)>,
 }
 
 impl Form {
     /// Read the form that contains the field `name`.
-    pub(super) fn containing(document: &Html, name: &str) -> Result<Self, Error> {
+    pub(crate) fn containing(document: &Html, name: &str) -> Result<Self, Error> {
         let form_sel = Selector::parse("form").expect("valid selector");
         let control_sel = Selector::parse("input, textarea, select").expect("valid selector");
         let form = document
@@ -20,12 +21,12 @@ impl Form {
                 form.select(&control_sel)
                     .any(|control| control.attr("name") == Some(name))
             })
-            .ok_or(Error::Upstream("KKN form missing from SIMASTER web HTML"))?;
+            .ok_or(Error::Upstream("form missing from SIMASTER web HTML"))?;
         let action = form
             .attr("action")
             .filter(|action| !action.is_empty())
             .ok_or(Error::Upstream(
-                "KKN form action missing from SIMASTER web HTML",
+                "form action missing from SIMASTER web HTML",
             ))?;
         Ok(Self {
             action: action.to_owned(),
@@ -33,14 +34,14 @@ impl Form {
         })
     }
 
-    pub(super) fn get(&self, name: &str) -> Option<&str> {
+    pub(crate) fn get(&self, name: &str) -> Option<&str> {
         self.fields
             .iter()
             .find(|(field, _)| field == name)
             .map(|(_, value)| value.as_str())
     }
 
-    pub(super) fn count(&self, name: &str) -> usize {
+    pub(crate) fn count(&self, name: &str) -> usize {
         self.fields
             .iter()
             .filter(|(field, _)| field == name)
@@ -48,28 +49,42 @@ impl Form {
     }
 
     /// Replace every value of `name`.
-    pub(super) fn replace(&mut self, name: &str, values: Vec<String>) {
+    pub(crate) fn replace(&mut self, name: &str, values: Vec<String>) {
         self.fields.retain(|(field, _)| field != name);
         self.fields
             .extend(values.into_iter().map(|value| (name.to_owned(), value)));
     }
 
-    /// Set the change's field and record what it replaced.
-    pub(super) fn apply(&mut self, change: Change) -> Change {
-        let previous = self
-            .get(change.name)
-            .filter(|value| !value.is_empty())
-            .map(str::to_owned);
-        self.replace(change.name, vec![change.value.clone()]);
-        Change { previous, ..change }
-    }
-
-    pub(super) fn pairs(&self) -> Vec<(&str, &str)> {
-        self.fields
+    /// Send the form. This changes data in SIMASTER and is never retried.
+    pub(crate) fn submit(&self, web: &mut Web) -> Result<(), Error> {
+        let fields: Vec<_> = self
+            .fields
             .iter()
             .map(|(name, value)| (name.as_str(), value.as_str()))
-            .collect()
+            .collect();
+        check_saved(&web.post_form(&self.action, &fields)?)
     }
+}
+
+/// Read the JSON reply SIMASTER sends after a form post.
+pub(crate) fn check_saved(body: &str) -> Result<(), Error> {
+    #[derive(Deserialize)]
+    struct Reply {
+        status: String,
+        msg: Option<String>,
+    }
+
+    let reply: Reply = serde_json::from_str(body).map_err(|_| {
+        Error::Upstream(
+            "SIMASTER did not confirm the change; check the SIMASTER website before retrying",
+        )
+    })?;
+    if reply.status == "success" {
+        return Ok(());
+    }
+    Err(Error::Rejected(
+        reply.msg.unwrap_or_else(|| "no reason given".to_owned()),
+    ))
 }
 
 /// The name-value pairs one control contributes to a submission.

@@ -75,6 +75,32 @@ pub fn table<const N: usize>(
     out
 }
 
+/// Print data read from SIMASTER as JSON, or as text from `format`.
+pub fn print<T: Serialize>(
+    data: &T,
+    source: &'static str,
+    json: bool,
+    format: impl FnOnce(&T) -> String,
+) -> Result<(), Error> {
+    print_with_warnings(data, source, json, Vec::new(), format)
+}
+
+pub fn print_with_warnings<T: Serialize>(
+    data: &T,
+    source: &'static str,
+    json: bool,
+    warnings: Vec<String>,
+    format: impl FnOnce(&T) -> String,
+) -> Result<(), Error> {
+    if json {
+        return print_json(&envelope(data, source, warnings));
+    }
+    for warning in warnings {
+        eprintln!("warning: {warning}");
+    }
+    print_text(format(data))
+}
+
 pub fn print_text(text: impl AsRef<[u8]>) -> Result<(), Error> {
     std::io::stdout().lock().write_all(text.as_ref())?;
     Ok(())

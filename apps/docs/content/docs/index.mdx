@@ -1,6 +1,9 @@
 ---
 title: Getting started
 description: Install simaster and read your SIMASTER data from the terminal.
+prompts:
+  - "Install simaster from https://github.com/pendopo-dev/simaster and help me sign in."
+  - "Use simaster to show my classes today."
 ---
 
 simaster is an unofficial command-line tool for SIMASTER UGM. It reads your profile, class schedule, grades, attendance, transcript, and exam schedule, and prints them as tables or JSON. For KKN, it also checks in your group, records attendance, and fills in your logbook.
@@ -49,6 +52,14 @@ Add `--json` to any command to get output you can pipe into other tools:
 ```bash title="Terminal"
 simaster grades list --json | jq '.data[] | select(.grade == null)'
 ```
+
+## Fill in your lecturer evaluations
+
+```bash title="Terminal"
+simaster edom fill --rating baik --allow-write
+```
+
+This answers every pending evaluation. See [EDOM](./edom.mdx).
 
 ## Manage your KKN
 

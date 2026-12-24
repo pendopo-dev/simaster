@@ -20,7 +20,8 @@ info:
     - `x-live-tested: true` means the behavior was observed in captured
       traffic: user-supplied HAR captures from 2026-11-11, recorded with
       authorization in issue #52, or, for KKN reads, an authorized run of this
-      client on 2026-12-24 (issue #87). `x-live-tested: false` marks prior-art
+      client on 2026-12-24 (issue #87), or, for the evaluation periods, a
+      maintainer's browser session on 2026-12-25. `x-live-tested: false` marks prior-art
       claims only. Sanitized fixtures and contract tests land with the M3
       read adapters (issue #40); until then these are the only recorded
       evidence.
@@ -121,6 +122,8 @@ paths:
     $ref: "./paths/mhs-jadwal-ujian-content.yaml"
   /akademik/mhs_transkrip_sementara/view:
     $ref: "./paths/mhs-transkrip-sementara-view.yaml"
+  /akademik/mhs_evaluasi_dosen/periode:
+    $ref: "./paths/mhs-evaluasi-dosen-periode.yaml"
   /kkn/kkn:
     $ref: "./paths/kkn-index.yaml"
   /kkn/kkn/logbook_program/{token}:

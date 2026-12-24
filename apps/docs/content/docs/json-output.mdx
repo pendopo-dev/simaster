@@ -135,6 +135,14 @@ One course with the summary fields above, plus `class` and `meetings`. Each meet
 
 An array of exams with `course_code`, `course_name`, `class`, `kind` (`UTS` or `UAS`), `date` (`YYYY-MM-DD`), `time` (`HH:MM-HH:MM`), `room`, and `seat` (can be `null`). Courses without a scheduled exam are left out.
 
+### `edom list`
+
+An array of evaluations with `ref` (the number you pass to `edom fill`), `semester`, `title`, and `pending`.
+
+### `edom fill`
+
+`dry_run`, `rating`, and `evaluations`, an array with `ref`, `semester`, `title`, and `questions` (how many were answered).
+
 ### `kkn logbook`
 
 `programs` is an array of programs with `ref`, `title`, and `entries`. Each entry has `ref`, `title`, `date` (can be `null`), `location`, `editable`, and `activities`.

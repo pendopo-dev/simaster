@@ -11,6 +11,7 @@ import {
   MarkdownCopyButton,
   ViewOptionsPopover,
 } from "fumadocs-ui/layouts/notebook/page";
+import { Prompts } from "@/components/prompts";
 import { Provider, type ProviderProps } from "@/components/provider";
 import { baseOptions } from "@/lib/layout.shared";
 
@@ -18,6 +19,7 @@ export interface DocsProps extends ProviderProps {
   tree: SerializedPageTree;
   title: string;
   description?: string;
+  prompts?: string[];
   toc: TOCItemType[];
   markdownUrl: string;
   githubUrl: string;
@@ -30,6 +32,7 @@ export function Docs({
   tree,
   title,
   description,
+  prompts,
   toc,
   markdownUrl,
   githubUrl,
@@ -52,6 +55,7 @@ export function Docs({
               githubUrl={githubUrl}
             />
           </div>
+          {prompts && <Prompts prompts={prompts} />}
           {children}
         </DocsPage>
       </DocsLayout>

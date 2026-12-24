@@ -34,6 +34,7 @@ const pageTree = await source.serializePageTree(source.getPageTree());
     tree={pageTree}
     title={page.data.title}
     description={page.data.description}
+    prompts={page.data.prompts}
     toc={toc}
     markdownUrl={`${page.url}.md`}
     githubUrl={`${repoUrl}/blob/main/apps/docs/content/docs/${encodeURI(page.path)}`}
