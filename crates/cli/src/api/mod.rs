@@ -7,7 +7,7 @@
 
 pub(crate) mod web;
 
-use jiff::{Timestamp, civil::Weekday, tz::Offset};
+use jiff::{Timestamp, tz::Offset};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, auth::web::Web};
@@ -149,14 +149,21 @@ pub enum ExamKind {
 
 pub fn schedule_today(web_client: &mut Web) -> Result<Vec<ScheduleEntry>, Error> {
     let day = weekday_in_wib(Timestamp::now());
-    web::fetch_schedule_today_for_day(web_client, day)
+    let mut entries = web::fetch_schedule_today_for_day(web_client, day)?;
+    entries.sort_by_key(|entry| entry.time.clone());
+    Ok(entries)
 }
 
 pub fn schedule_week(
     web_client: &mut Web,
     semester: Option<&str>,
 ) -> Result<Vec<ScheduleEntry>, Error> {
-    web::fetch_schedule_week(web_client, semester)
+    let mut entries = web::fetch_schedule_week(web_client, semester)?;
+    entries.sort_by_key(|entry| {
+        let day = WEEK.iter().position(|day| *day == entry.day);
+        (day, entry.time.clone())
+    });
+    Ok(entries)
 }
 
 pub fn grades_list(web_client: &mut Web, semester: Option<&str>) -> Result<Vec<GradeEntry>, Error> {
@@ -187,19 +194,25 @@ pub fn transcript_show(web_client: &mut Web) -> Result<Transcript, Error> {
 }
 
 pub fn exams_list(web_client: &mut Web, semester: Option<&str>) -> Result<Vec<ExamEntry>, Error> {
-    web::fetch_exams(web_client, semester)
+    let mut entries = web::fetch_exams(web_client, semester)?;
+    entries.sort_by_key(|entry| (entry.date.clone(), entry.time.clone()));
+    Ok(entries)
 }
 
+/// Day names as [`ScheduleEntry`] spells them.
+const WEEK: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
+
 fn weekday_in_wib(now: Timestamp) -> &'static str {
-    match WIB.to_datetime(now).weekday() {
-        Weekday::Monday => "Monday",
-        Weekday::Tuesday => "Tuesday",
-        Weekday::Wednesday => "Wednesday",
-        Weekday::Thursday => "Thursday",
-        Weekday::Friday => "Friday",
-        Weekday::Saturday => "Saturday",
-        Weekday::Sunday => "Sunday",
-    }
+    let day = WIB.to_datetime(now).weekday();
+    WEEK[usize::from(day.to_monday_zero_offset().unsigned_abs())]
 }
 
 #[cfg(test)]

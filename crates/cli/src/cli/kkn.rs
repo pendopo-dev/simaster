@@ -1005,18 +1005,16 @@ fn format_members(members: &[Member]) -> String {
     if members.is_empty() {
         return "No groupmates to choose from.\n".to_owned();
     }
-    let mut out = String::from("SELECTED  NIM                 NAME\n");
-    for member in members {
-        let _ = writeln!(
-            out,
-            "{:<9} {:<19} {} ({})",
-            if member.selected { "yes" } else { "-" },
-            member.nim,
-            member.name,
-            member.group
-        );
-    }
-    out
+    output::table(
+        ["SELECTED", "NIM", "NAME"],
+        members.iter().map(|member| {
+            [
+                if member.selected { "yes" } else { "-" }.to_owned(),
+                member.nim.clone(),
+                format!("{} ({})", member.name, member.group),
+            ]
+        }),
+    )
 }
 
 fn format_changes(report: &WriteReport<'_>) -> String {
@@ -1067,42 +1065,19 @@ fn format_attend(report: &AttendReport) -> String {
 }
 
 fn format_statuses(statuses: &[CheckpointStatus]) -> String {
-    let user_width = statuses
-        .iter()
-        .map(|item| item.username.len())
-        .max()
-        .unwrap_or(0)
-        .max("USERNAME".len());
-    let checkpoint_width = statuses
-        .iter()
-        .filter_map(|item| item.session.as_ref()?.location.as_deref())
-        .map(str::len)
-        .max()
-        .unwrap_or(1)
-        .max("CHECKPOINT".len());
-    let mut out = format!(
-        "{:<user_width$}  {:<14}  {:<checkpoint_width$}  CHECKED IN\n",
-        "USERNAME", "STATUS", "CHECKPOINT"
-    );
-    for item in statuses {
-        let state = item.status.replace('_', " ");
-        let location = item
-            .session
-            .as_ref()
-            .and_then(|session| session.location.as_deref())
-            .unwrap_or("-");
-        let checked_in_at = item
-            .session
-            .as_ref()
-            .and_then(|session| session.checked_in_at.as_deref())
-            .unwrap_or("-");
-        let _ = writeln!(
-            out,
-            "{:<user_width$}  {:<14}  {:<checkpoint_width$}  {checked_in_at}",
-            item.username, state, location
-        );
-    }
-    out
+    output::table(
+        ["USERNAME", "STATUS", "CHECKPOINT", "CHECKED IN"],
+        statuses.iter().map(|item| {
+            let session = item.session.as_ref();
+            let or_dash = |value: Option<&String>| value.map_or("-", String::as_str).to_owned();
+            [
+                item.username.clone(),
+                item.status.replace('_', " "),
+                or_dash(session.and_then(|session| session.location.as_ref())),
+                or_dash(session.and_then(|session| session.checked_in_at.as_ref())),
+            ]
+        }),
+    )
 }
 
 fn format_targets(operator: &str, targets: &[CheckInTarget]) -> String {
