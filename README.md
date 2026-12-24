@@ -9,8 +9,8 @@ shell completions, web sign-in, identity/profile (`whoami`, `profile show`), and
 read-only academic data commands (`schedule`, `grades`, `attendance`,
 `transcript`, `exams`) are available. The KKN logbook and check-in commands
 (`kkn`) are new: reading works with live SIMASTER, and commands that change data
-are not yet tested there. Filling in lecturer evaluations (`edom`) is also new and
-not yet tested with live SIMASTER.
+are not yet tested there. `edom` fills in your lecturer
+evaluations.
 
 [![CI](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml/badge.svg)](https://github.com/pendopo-dev/simaster/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
