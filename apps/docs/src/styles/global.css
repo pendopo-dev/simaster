@@ -76,6 +76,7 @@ html > body[data-scroll-locked] {
 }
 
 #nd-page :is(h1, h2, h3, h4),
+#nd-nav,
 #nd-subnav,
 #toc-title {
   font-family: var(--font-heading);
@@ -118,6 +119,16 @@ html > body[data-scroll-locked] {
   }
 }
 
+/* The search box is a pill on the landing page and square in the docs. */
+[data-search-full] {
+  border-radius: var(--radius-lg);
+}
+
+/* Every callout is a plain note, so its colored edge says nothing. */
+#nd-page .prose div[role="none"] {
+  display: none;
+}
+
 /* Keep options like `--dry-run` in one piece. */
 #nd-page .prose :not(pre) > code {
   white-space: nowrap;
@@ -126,5 +137,4 @@ html > body[data-scroll-locked] {
 #nd-sidebar a[data-active="true"] {
   background-color: var(--color-fd-accent);
   color: var(--color-fd-foreground);
-  box-shadow: inset 3px 0 var(--color-fd-ring);
 }

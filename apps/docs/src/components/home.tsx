@@ -6,19 +6,13 @@ import { base, docsRoute, repoUrl } from "@/lib/shared";
 
 const links = [
   {
-    title: "Schedule and exams",
-    description: "Today's classes, the whole week, and your UTS and UAS seats.",
-    href: `${docsRoute}/commands`,
-  },
-  {
-    title: "Grades and transcript",
-    description: "Course grades, IPS, IPK, and your provisional transcript.",
+    title: "Schedule, grades, and exams",
+    description: "Classes, IPS and IPK, attendance, and UTS and UAS seats.",
     href: `${docsRoute}/commands`,
   },
   {
     title: "Scripts and AI agents",
-    description:
-      "Stable JSON and exit codes for anything you want to automate.",
+    description: "JSON output and documented exit codes.",
     href: `${docsRoute}/scripting`,
   },
 ];
@@ -49,7 +43,7 @@ export function Home(props: ProviderProps) {
               <div className="flex flex-wrap gap-3">
                 <Link
                   href={docsRoute}
-                  className="bg-fd-primary px-5 py-2.5 font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
+                  className="border border-fd-primary bg-fd-primary px-5 py-2.5 font-medium text-fd-primary-foreground transition-opacity hover:opacity-90"
                 >
                   Get started
                 </Link>
@@ -65,17 +59,10 @@ export function Home(props: ProviderProps) {
           </div>
         </section>
         <section className="mx-auto flex w-full max-w-(--fd-layout-width) flex-col gap-4 px-4 py-12">
-          <Terminal
-            command={`cargo install --git ${repoUrl}`}
-            label="Install"
-          />
-          <Terminal
-            command="simaster schedule today"
-            label="Example"
-            output={demo}
-          />
+          <Terminal command={`cargo install --git ${repoUrl}`} />
+          <Terminal command="simaster schedule today" output={demo} />
         </section>
-        <nav className="mx-auto mb-16 grid w-full max-w-(--fd-layout-width) gap-4 px-4 md:grid-cols-3">
+        <nav className="mx-auto mb-16 grid w-full max-w-(--fd-layout-width) gap-4 px-4 md:grid-cols-2">
           {links.map(({ title, description, href }) => (
             <Link
               key={title}
@@ -94,28 +81,15 @@ export function Home(props: ProviderProps) {
   );
 }
 
-function Terminal({
-  label,
-  command,
-  output,
-}: {
-  label: string;
-  command: string;
-  output?: string;
-}) {
+function Terminal({ command, output }: { command: string; output?: string }) {
   return (
-    <figure className="min-w-0 border bg-fd-card">
-      <figcaption className="border-b px-4 py-2 text-sm text-fd-muted-foreground">
-        {label}
-      </figcaption>
-      <pre className="overflow-x-auto p-4 font-mono text-sm leading-relaxed">
-        <span className="text-fd-ring select-none">$ </span>
-        {command}
-        {output && (
-          <span className="text-fd-muted-foreground">{`\n${output}`}</span>
-        )}
-      </pre>
-    </figure>
+    <pre className="overflow-x-auto border bg-fd-card p-4 font-mono text-sm leading-relaxed">
+      <span className="text-fd-ring select-none">$ </span>
+      {command}
+      {output && (
+        <span className="text-fd-muted-foreground">{`\n${output}`}</span>
+      )}
+    </pre>
   );
 }
 
