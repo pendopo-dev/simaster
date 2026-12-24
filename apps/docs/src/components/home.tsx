@@ -17,9 +17,9 @@ const links = [
   },
 ];
 
-const demo = `DAY        TIME         CODE    CLASS  ROOM    COURSE
-Senin      07:30-10:00  MII2125 A      S2.01   Basis Data (Dosen Satu)
-Senin      13:00-14:40  MII2203 B      U1.03   Jaringan Komputer (Dosen Dua)`;
+const demo = `DAY     TIME         CODE       CLASS  ROOM             COURSE
+Monday  07:30-10:00  MII212501  KOMA   Ruang Kelas 201  Basis Data (Dosen Satu)
+Monday  13:00-14:40  MII212203  KOMB   Ruang Kelas 103  Jaringan Komputer (Dosen Dua)`;
 
 export function Home(props: ProviderProps) {
   return (

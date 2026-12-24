@@ -19,13 +19,13 @@ simaster is built to be called by other programs. Follow these rules and your sc
 #!/usr/bin/env bash
 set -euo pipefail
 
-if ! out=$(simaster attendance summary --json); then
+out=$(simaster attendance summary --json) || {
   status=$?
   if [ "$status" -eq 3 ]; then
     echo "Sign in first: simaster auth login" >&2
   fi
   exit "$status"
-fi
+}
 
 echo "$out" | jq -r '.data[] | select(.percentage < 75) | "\(.course_name): \(.percentage)%"'
 ```
