@@ -6,6 +6,11 @@ import { base, docsRoute, repoUrl } from "@/lib/shared";
 
 const links = [
   {
+    title: "KKN",
+    description: "Logbook, hours, reports, attendance, and group check-in.",
+    href: `${docsRoute}/kkn`,
+  },
+  {
     title: "Schedule, grades, and exams",
     description: "Classes, IPS and IPK, attendance, and UTS and UAS seats.",
     href: `${docsRoute}/commands`,
@@ -17,9 +22,13 @@ const links = [
   },
 ];
 
-const demo = `DAY     TIME         CODE       CLASS  ROOM             COURSE
+const scheduleDemo = `DAY     TIME         CODE       CLASS  ROOM             COURSE
 Monday  07:30-10:00  MII212501  KOMA   Ruang Kelas 201  Basis Data (Dosen Satu)
 Monday  13:00-14:40  MII212203  KOMB   Ruang Kelas 103  Jaringan Komputer (Dosen Dua)`;
+
+const hoursDemo = `PROGRAMS  ATTENDED  DPL APPROVED  UNATTENDED
+Own         42h30m         8h00m       2h00m
+Assisted    18h00m         6h00m       0h00m`;
 
 export function Home(props: ProviderProps) {
   return (
@@ -37,7 +46,7 @@ export function Home(props: ProviderProps) {
                 SIMASTER, from your terminal
               </h1>
               <p className="text-lg text-fd-muted-foreground">
-                Read your schedule, grades, and attendance without opening the
+                Read your schedule, grades, and KKN logbook without opening the
                 website. Unofficial and open source.
               </p>
               <div className="flex flex-wrap gap-3">
@@ -60,9 +69,10 @@ export function Home(props: ProviderProps) {
         </section>
         <section className="mx-auto flex w-full max-w-(--fd-layout-width) flex-col gap-4 px-4 py-12">
           <Terminal command={`cargo install --git ${repoUrl}`} />
-          <Terminal command="simaster schedule today" output={demo} />
+          <Terminal command="simaster schedule today" output={scheduleDemo} />
+          <Terminal command="simaster kkn hours" output={hoursDemo} />
         </section>
-        <nav className="mx-auto mb-16 grid w-full max-w-(--fd-layout-width) gap-4 px-4 md:grid-cols-2">
+        <nav className="mx-auto mb-16 grid w-full max-w-(--fd-layout-width) gap-4 px-4 md:grid-cols-3">
           {links.map(({ title, description, href }) => (
             <Link
               key={title}
