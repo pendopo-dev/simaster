@@ -197,7 +197,7 @@ impl LocationsConfig {
                     .or(self.default_location.as_ref())
                     .and_then(|name| self.locations.get_key_value(name))
                     .ok_or_else(|| {
-                        Error::InvalidInput(format!("no location configured for {username}"))
+                        Error::InvalidInput(format!("{username} has no saved KKN site; add them to `users` or set `default_location`"))
                     })?;
                 Ok(CheckInTarget {
                     username: username.clone(),

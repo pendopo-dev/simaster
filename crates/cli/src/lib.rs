@@ -18,17 +18,19 @@ pub fn config_dir() -> Option<PathBuf> {
 /// Typed domain errors returned by SIMASTER library operations.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("browser interaction or MFA is required by CAS")]
+    #[error(
+        "UGM asked for a sign-in step that simaster can't do, such as MFA; sign in on the SIMASTER website, then try again"
+    )]
     BrowserRequired,
     #[error("not signed in")]
     Required,
     #[error("session expired")]
     Expired,
-    #[error("UGM CAS returned the sign-in page; check the username and password")]
+    #[error("UGM didn't accept the username or password; check them and try again")]
     CredentialsRejected,
     #[error("{0}")]
     Failed(&'static str),
-    #[error("upstream refused access")]
+    #[error("SIMASTER refused this request for your account")]
     PermissionDenied,
     #[error("{0}")]
     NotImplemented(&'static str),
@@ -38,9 +40,9 @@ pub enum Error {
     InvalidInput(String),
     #[error("SIMASTER rejected the change: {0}")]
     Rejected(String),
-    #[error("request failed")]
+    #[error("the connection to SIMASTER failed; check your internet connection")]
     Network,
-    #[error("the upstream service asked the client to slow down")]
+    #[error("too many requests to SIMASTER; wait a few minutes before trying again")]
     RateLimited,
     #[error("{0}")]
     Upstream(&'static str),
