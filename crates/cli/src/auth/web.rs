@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use super::{
-    browser::{Browser, CREDENTIALS_REJECTED, Page, hidden, host_of},
+    browser::{Browser, Page, hidden, host_of},
     store::SecretStore,
     unix_time,
 };
@@ -254,7 +254,7 @@ impl Web {
         if page.url.origin() != self.browser.home.origin() {
             // CAS re-renders its sign-in form when it rejects the credentials.
             return Err(match page.url.path() {
-                "/cas/login" => Error::Failed(CREDENTIALS_REJECTED),
+                "/cas/login" => Error::CredentialsRejected,
                 _ => Error::BrowserRequired,
             });
         }

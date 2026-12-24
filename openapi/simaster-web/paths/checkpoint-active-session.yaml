@@ -4,6 +4,7 @@ get:
   summary: Current checkpoint session.
   description: |
     `check_point_log_id` is missing or null when the student is not checked in.
+    A 404 or a `notfound` portal page is read as an unknown username.
   servers:
     - url: https://api.simaster.ugm.ac.id
   security:

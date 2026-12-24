@@ -9,7 +9,7 @@
 use serde::Deserialize;
 use url::Url;
 
-use super::browser::{Browser, CREDENTIALS_REJECTED, Page, hidden};
+use super::browser::{Browser, Page, hidden};
 use crate::Error;
 
 const ISSUER: &str = "https://oauth.simaster.ugm.ac.id";
@@ -91,7 +91,7 @@ impl Flow<'_> {
         };
         if consent.url.origin() == self.browser.cas.origin() {
             return Err(match consent.url.path() {
-                "/cas/login" => Error::Failed(CREDENTIALS_REJECTED),
+                "/cas/login" => Error::CredentialsRejected,
                 _ => Error::BrowserRequired,
             });
         }

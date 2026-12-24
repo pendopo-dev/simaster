@@ -28,6 +28,15 @@ pub struct ActiveSession {
     pub checked_in_at: Option<String>,
 }
 
+/// What SIMASTER says about one student's checkpoint session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionStatus {
+    CheckedIn(ActiveSession),
+    NotCheckedIn,
+    /// SIMASTER answered "not found", most likely for a mistyped username.
+    NotFound,
+}
+
 /// A named KKN checkpoint site with its QR number and coordinates.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,12 +88,29 @@ pub enum CheckInOutcome {
 /// Per-target result returned by a checkpoint check-in or dry run.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct CheckInEntry {
-    pub username: Option<String>,
+    pub username: String,
     pub site: Option<String>,
     pub checkpoint: u64,
     pub location: Coordinates,
     pub status: CheckInOutcome,
     pub session: Option<ActiveSession>,
+}
+
+impl CheckInEntry {
+    pub fn new(
+        target: &CheckInTarget,
+        status: CheckInOutcome,
+        session: Option<ActiveSession>,
+    ) -> Self {
+        Self {
+            username: target.username.clone(),
+            site: target.site.clone(),
+            checkpoint: target.checkpoint,
+            location: target.location,
+            status,
+            session,
+        }
+    }
 }
 
 /// Results and warnings from a completed check-in batch.
@@ -107,7 +133,7 @@ impl LocationsConfig {
     /// Parse and validate a JSON locations config without touching the filesystem.
     pub fn parse_json(raw: &str) -> Result<Self, Error> {
         let config: Self = serde_json::from_str(raw)
-            .map_err(|err| Error::InvalidInput(format!("invalid locations file: {err}")))?;
+            .map_err(|err| Error::InvalidInput(format!("invalid saved KKN sites: {err}")))?;
         config.validate()?;
         Ok(config)
     }
@@ -116,7 +142,7 @@ impl LocationsConfig {
         for (name, site) in &self.locations {
             if name.trim().is_empty() {
                 return Err(Error::InvalidInput(
-                    "location names in the locations file cannot be empty".to_owned(),
+                    "location names cannot be empty".to_owned(),
                 ));
             }
             if !(-90.0..=90.0).contains(&site.latitude) {
@@ -154,68 +180,33 @@ impl LocationsConfig {
     pub fn usernames(&self) -> Result<Vec<String>, Error> {
         if self.users.is_empty() {
             return Err(Error::InvalidInput(
-                "locations file has no users".to_owned(),
+                "the saved KKN sites list no users".to_owned(),
             ));
         }
         Ok(self.users.keys().cloned().collect())
     }
 
-    /// Resolve target usernames to their checkpoint sites.
-    ///
-    /// When `requested` is empty, every user in `users` is resolved. When
-    /// `requested` is non-empty, only those usernames are resolved (deduplicated
-    /// in order), falling back to `default_location` if configured.
-    pub fn resolve(&self, requested: &[String]) -> Result<Vec<CheckInTarget>, Error> {
-        self.validate()?;
-        if requested.is_empty() {
-            let users = self.usernames()?;
-            return users
-                .into_iter()
-                .map(|username| {
-                    let site_name = self.users.get(&username).ok_or_else(|| {
+    /// Find each username's site, falling back to `default_location`.
+    pub fn resolve(&self, usernames: &[String]) -> Result<Vec<CheckInTarget>, Error> {
+        usernames
+            .iter()
+            .map(|username| {
+                let (name, site) = self
+                    .users
+                    .get(username)
+                    .or(self.default_location.as_ref())
+                    .and_then(|name| self.locations.get_key_value(name))
+                    .ok_or_else(|| {
                         Error::InvalidInput(format!("no location configured for {username}"))
                     })?;
-                    let site = self.locations.get(site_name).ok_or_else(|| {
-                        Error::InvalidInput(format!(
-                            "location {site_name:?} for user {username} is not defined in locations"
-                        ))
-                    })?;
-                    Ok(CheckInTarget {
-                        username,
-                        site: Some(site_name.clone()),
-                        checkpoint: site.checkpoint,
-                        location: site.coordinates(),
-                    })
+                Ok(CheckInTarget {
+                    username: username.clone(),
+                    site: Some(name.clone()),
+                    checkpoint: site.checkpoint,
+                    location: site.coordinates(),
                 })
-                .collect();
-        }
-
-        let mut targets = Vec::with_capacity(requested.len());
-        for (index, username) in requested.iter().enumerate() {
-            validate_username(username)?;
-            if requested[..index].iter().any(|seen| seen == username) {
-                continue;
-            }
-            let site_name = self
-                .users
-                .get(username)
-                .or(self.default_location.as_ref())
-                .ok_or_else(|| {
-                    Error::InvalidInput(format!("no location configured for {username}"))
-                })?;
-            let site = self.locations.get(site_name).ok_or_else(|| {
-                Error::InvalidInput(format!(
-                    "location {site_name:?} for user {username} is not defined in locations"
-                ))
-            })?;
-            targets.push(CheckInTarget {
-                username: username.clone(),
-                site: Some(site_name.clone()),
-                checkpoint: site.checkpoint,
-                location: site.coordinates(),
-            });
-        }
-        Ok(targets)
+            })
+            .collect()
     }
 }
 
@@ -253,8 +244,8 @@ impl Checkpoint {
         })
     }
 
-    /// Query whether `username` currently has an active checkpoint session.
-    pub fn active_session(&self, username: &str) -> Result<Option<ActiveSession>, Error> {
+    /// Read whether `username` is checked in.
+    pub fn session_status(&self, username: &str) -> Result<SessionStatus, Error> {
         #[derive(Deserialize)]
         struct Reply {
             check_point_log_id: Option<serde_json::Value>,
@@ -271,27 +262,36 @@ impl Checkpoint {
             .header("Authorization", self.authorization())
             .call()
             .map_err(|_| Error::Network)?;
-        match response.status().as_u16() {
-            200 => {}
-            404 => return Ok(None),
-            status => return Err(gateway_error(status)),
+        let status = response.status().as_u16();
+        let body = read_body(&mut response)?;
+        let Some(body) = body else {
+            return Ok(SessionStatus::NotFound);
+        };
+        if status != 200 {
+            return Err(gateway_error(status));
         }
-        let body = response
-            .body_mut()
-            .read_to_string()
-            .map_err(|_| Error::Network)?;
         let reply: Option<Reply> =
             serde_json::from_str(&body).map_err(|_| Error::Upstream(UNEXPECTED))?;
         Ok(reply
             .filter(|reply| reply.check_point_log_id.is_some())
-            .map(|reply| ActiveSession {
-                location: reply.check_point_nama,
-                checked_in_at: reply.check_point_log_check_in,
+            .map_or(SessionStatus::NotCheckedIn, |reply| {
+                SessionStatus::CheckedIn(ActiveSession {
+                    location: reply.check_point_nama,
+                    checked_in_at: reply.check_point_log_check_in,
+                })
             }))
     }
 
+    /// The session, if any. An unknown username has none; checking it in reports the error.
+    fn active_session(&self, username: &str) -> Result<Option<ActiveSession>, Error> {
+        Ok(match self.session_status(username)? {
+            SessionStatus::CheckedIn(session) => Some(session),
+            SessionStatus::NotCheckedIn | SessionStatus::NotFound => None,
+        })
+    }
+
     /// Check in `username` at `location`. This changes data in SIMASTER and is
-    /// never retried; call [`active_session`](Self::active_session) first to
+    /// never retried; call [`session_status`](Self::session_status) first to
     /// avoid a second check-in.
     pub fn check_in(
         &self,
@@ -312,20 +312,7 @@ impl Checkpoint {
             .send_empty()
             .map_err(|_| Error::Network)?;
         let status = response.status().as_u16();
-        let redirected_to_not_found = response
-            .headers()
-            .get("location")
-            .and_then(|value| value.to_str().ok())
-            .is_some_and(|location| location.to_lowercase().contains("notfound"));
-        let body = response
-            .body_mut()
-            .read_to_string()
-            .map_err(|_| Error::Network)?;
-        // The gateway answers an unknown username or checkpoint with a portal page.
-        if status == 404
-            || redirected_to_not_found
-            || body.to_lowercase().contains("page not found")
-        {
+        if read_body(&mut response)?.is_none() {
             return Err(Error::NotFound(format!(
                 "SIMASTER does not know checkpoint {checkpoint} or username {username}"
             )));
@@ -352,6 +339,7 @@ impl Checkpoint {
             let existing = match self.active_session(&target.username) {
                 Ok(session) => session,
                 Err(source) => {
+                    failed.push(format!("{} (not sent)", target.username));
                     return Err(BatchCheckInError {
                         source,
                         failed,
@@ -362,41 +350,44 @@ impl Checkpoint {
             };
             if let Some(session) = existing {
                 already_checked_in.push(target.username.clone());
-                results.push(CheckInEntry {
-                    username: Some(target.username.clone()),
-                    site: target.site.clone(),
-                    checkpoint: target.checkpoint,
-                    location: target.location,
-                    status: CheckInOutcome::AlreadyCheckedIn,
-                    session: Some(session),
-                });
+                results.push(CheckInEntry::new(
+                    target,
+                    CheckInOutcome::AlreadyCheckedIn,
+                    Some(session),
+                ));
                 continue;
             }
             match self.check_in(&target.username, target.checkpoint, target.location) {
                 Ok(()) => {
                     // The check-in is already recorded, so a failed read back is not a failed command.
                     let session = self.active_session(&target.username).unwrap_or_default();
-                    if session.is_none() {
+                    if session.is_some() {
+                        checked_in.push(target.username.clone());
+                    } else {
+                        checked_in.push(format!("{} (no active session yet)", target.username));
                         warnings.push(format!(
                             "SIMASTER accepted the check-in for {} but shows no active session yet",
                             target.username
                         ));
                     }
-                    checked_in.push(target.username.clone());
-                    results.push(CheckInEntry {
-                        username: Some(target.username.clone()),
-                        site: target.site.clone(),
-                        checkpoint: target.checkpoint,
-                        location: target.location,
-                        status: CheckInOutcome::CheckedIn,
+                    results.push(CheckInEntry::new(
+                        target,
+                        CheckInOutcome::CheckedIn,
                         session,
-                    });
+                    ));
                 }
                 // One unknown username or checkpoint must not hold back the rest of the group.
                 Err(Error::NotFound(reason)) => {
                     failed.push(reason);
                 }
                 Err(source) => {
+                    // Without a clear answer, SIMASTER may still have recorded it.
+                    failed.push(match source {
+                        Error::Network | Error::Upstream(_) => {
+                            format!("{} (may have been recorded)", target.username)
+                        }
+                        _ => target.username.clone(),
+                    });
                     return Err(BatchCheckInError {
                         source,
                         failed,
@@ -431,6 +422,24 @@ impl Checkpoint {
     fn authorization(&self) -> String {
         format!("Bearer {}", self.token.0)
     }
+}
+
+/// The response body, or `None` when the gateway says "not found".
+///
+/// It answers an unknown username or checkpoint with a portal page.
+fn read_body(response: &mut ureq::http::Response<ureq::Body>) -> Result<Option<String>, Error> {
+    let redirected = response
+        .headers()
+        .get("location")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|location| location.to_lowercase().contains("notfound"));
+    let missing = response.status().as_u16() == 404 || redirected;
+    let body = response
+        .body_mut()
+        .read_to_string()
+        .map_err(|_| Error::Network)?;
+    let missing = missing || body.to_lowercase().contains("page not found");
+    Ok((!missing).then_some(body))
 }
 
 /// A rejected token is a refusal here: it was issued moments ago.

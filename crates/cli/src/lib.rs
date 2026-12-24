@@ -24,6 +24,8 @@ pub enum Error {
     Required,
     #[error("session expired")]
     Expired,
+    #[error("UGM CAS returned the sign-in page; check the username and password")]
+    CredentialsRejected,
     #[error("{0}")]
     Failed(&'static str),
     #[error("upstream refused access")]
@@ -50,7 +52,7 @@ impl Error {
     /// Stable machine-readable error code shared across CLI, MCP, and SDK callers.
     pub fn code(&self) -> &'static str {
         match self {
-            Self::BrowserRequired | Self::Failed(_) => "AUTH_FAILED",
+            Self::BrowserRequired | Self::CredentialsRejected | Self::Failed(_) => "AUTH_FAILED",
             Self::Required => "AUTH_REQUIRED",
             Self::Expired => "AUTH_EXPIRED",
             Self::PermissionDenied => "PERMISSION_DENIED",

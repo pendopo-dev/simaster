@@ -81,28 +81,37 @@ Instead of refs, `--today` picks every activity without attendance that has star
 
 Activities that are already recorded are skipped, so it's safe to run again after a failure. If SIMASTER rejects one activity, simaster still sends the others, then fails with an error that lists both.
 
-Pass your real location. simaster sends it exactly as you give it.
+Without `--latitude` and `--longitude`, simaster uses the coordinates of your [saved site](#save-your-sites). It sends them exactly as written, so only record attendance while you are there.
 
 ## Check in to a checkpoint
 
 ```bash title="Terminal"
 # Yourself
 simaster kkn status
-simaster kkn check-in --checkpoint 12345 --latitude -7.93 --longitude 110.27 --allow-write
+simaster kkn check-in --allow-write
 
-# One or more groupmates at the same checkpoint
+# Some groupmates
 simaster kkn status alice.ugm bob.ugm
-simaster kkn check-in alice.ugm bob.ugm \
-  --checkpoint 12345 --latitude -7.93 --longitude 110.27 --allow-write
+simaster kkn check-in alice.ugm bob.ugm --allow-write
+
+# Everyone in your saved sites
+simaster kkn status --all
+simaster kkn check-in --all --allow-write
 ```
 
-`--checkpoint` is the number in the QR code at your KKN site. Students who are already checked in are skipped.
+If you name people, only they are checked in, so add your own username to include yourself. Students who are already checked in are skipped.
 
-### Multiple sites (`--locations`)
+`kkn status` shows `not found` when SIMASTER doesn't recognize a username. Check the spelling.
 
-If your KKN group is split across sites, list them in a JSON file and pass `--locations`:
+If SIMASTER does not recognize one username or checkpoint, simaster still checks in the rest of the group and then exits with an error listing who succeeded and who failed. If the connection drops partway, the run stops and the error names the person whose check-in is uncertain. Run `kkn status` before trying again.
 
-```json title="group.json"
+Only check in people who have given you their consent and are at the site. Before sending, simaster shows every username, checkpoint, and coordinate for confirmation unless you pass `--yes`.
+
+### Save your sites
+
+Create `kkn.json` in the simaster config directory, for example `~/.config/simaster/kkn.json` on Linux. Run `simaster doctor` to see where the directory is.
+
+```json title="kkn.json"
 {
   "locations": {
     "desa_a": { "checkpoint": 11111, "latitude": -7.93, "longitude": 110.27 },
@@ -117,17 +126,13 @@ If your KKN group is split across sites, list them in a JSON file and pass `--lo
 }
 ```
 
+`checkpoint` is the number in the QR code at the site. Anyone missing from `users` uses `default_location`. Without one, the command fails before contacting SIMASTER.
+
+To use a checkpoint once without saving it, pass all three options:
+
 ```bash title="Terminal"
-simaster kkn status --locations group.json
-simaster kkn check-in --locations group.json --allow-write
-simaster kkn check-in alice.ugm charlie.ugm --locations group.json --allow-write
+simaster kkn check-in --checkpoint 12345 --latitude -7.93 --longitude 110.27 --allow-write
 ```
-
-If you pass usernames with `--locations`, only those accounts are checked in. Anyone missing from `users` falls back to `default_location` when set, or fails before contacting SIMASTER.
-
-If SIMASTER does not recognize one username or checkpoint, simaster still checks in the rest of the group and then exits with an error listing who succeeded and who failed.
-
-Only check in people who have given you their consent. Before sending, simaster shows every target username, checkpoint, and coordinate for confirmation unless you pass `--yes`.
 
 ### OAuth credentials
 
@@ -139,7 +144,7 @@ export SIMASTER_CLIENT_SECRET=...
 export SIMASTER_REDIRECT_URI=...
 ```
 
-Only the operator signs in (with `--username` or your signed-in web account). simaster asks for your UGM password each time, approves that client's access to your account, and forgets the password and token when it exits. The client asks for broad access, including changes to your account data. Only use a client you trust.
+Only the operator signs in (with `--username`, your signed-in web account, or the account whose password you saved). simaster asks for your UGM password each time, unless you [saved it](./authentication.mdx#save-your-password). It approves that client's access to your account and forgets the token when it exits. The client asks for broad access, including changes to your account data. Only use a client you trust.
 
 ## What it doesn't do
 

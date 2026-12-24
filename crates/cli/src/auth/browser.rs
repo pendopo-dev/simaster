@@ -7,9 +7,6 @@ use url::{Url, form_urlencoded};
 
 use crate::Error;
 
-pub(super) const CREDENTIALS_REJECTED: &str =
-    "UGM CAS returned the sign-in page; check the username and password";
-
 /// Talks to one UGM service (`home`) and the CAS server, and refuses to follow
 /// redirects anywhere else.
 pub(super) struct Browser {

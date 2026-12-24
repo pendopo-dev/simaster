@@ -36,6 +36,9 @@ pub enum Error {
         already_checked_in: Vec<String>,
     },
 
+    #[error("UGM did not accept the saved password; run `simaster auth login --save-password`")]
+    SavedPasswordRejected,
+
     #[error("this command changes data in SIMASTER; pass --allow-write to run it")]
     WriteNotAllowed,
 
@@ -56,6 +59,7 @@ impl Error {
             | Self::Attendance { source: err, .. }
             | Self::CheckIn { source: err, .. } => err.code(),
             Self::Config(_) => "CONFIG",
+            Self::SavedPasswordRejected => "AUTH_FAILED",
             Self::WriteNotAllowed => "WRITE_NOT_ALLOWED",
             Self::Cancelled => "CANCELLED",
             Self::Io(_) => "IO",
@@ -90,6 +94,7 @@ impl Error {
             Self::Core(err)
             | Self::Attendance { source: err, .. }
             | Self::CheckIn { source: err, .. } => core_exit_code(err),
+            Self::SavedPasswordRejected => ExitCode::from(3),
             Self::WriteNotAllowed => ExitCode::from(7),
             _ => ExitCode::FAILURE,
         }
@@ -108,6 +113,7 @@ fn core_exit_code(error: &simaster::Error) -> ExitCode {
     match error {
         simaster::Error::Required
         | simaster::Error::Expired
+        | simaster::Error::CredentialsRejected
         | simaster::Error::Failed(_)
         | simaster::Error::BrowserRequired => ExitCode::from(3),
         simaster::Error::Network | simaster::Error::RateLimited => ExitCode::from(4),

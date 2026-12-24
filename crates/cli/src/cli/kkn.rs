@@ -3,21 +3,20 @@ use std::{
     fmt::Write,
     fs,
     io::{self, IsTerminal},
-    path::{Path, PathBuf},
 };
 
 use clap::{Args, Subcommand, ValueEnum};
 use jiff::civil::{Date, DateTime};
 use serde::Serialize;
 use simaster::{
-    auth::{oauth, web::Web},
+    auth::{oauth, password::SavedPassword, web::Web},
     kkn::{
         self, Activity, ActivityInput, ActivityRef, ActivityTarget, Change, Coordinates, Draft,
         EntryInput, EntryRef, EntryTarget, Hours, HoursSummary, Logbook, Member, ProgramRef,
         Selection,
         checkpoint::{
             ActiveSession, CheckInEntry, CheckInOutcome, CheckInTarget, Checkpoint,
-            LocationsConfig, validate_username,
+            LocationsConfig, SessionStatus, validate_username,
         },
     },
 };
@@ -25,7 +24,7 @@ use simaster::{
 use crate::{
     cli::{
         READ_EXIT_CODES,
-        auth::{prompt, read_password_stdin},
+        auth::{prompt, read_password_stdin, saved_password_error},
         report,
         write::WriteArgs,
     },
@@ -34,7 +33,7 @@ use crate::{
 };
 
 const WRITE_EXIT_CODES: &str = "Exit codes: 1 local IO, configuration, invalid input, cancelled, or not found, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied or change rejected, 7 --allow-write is missing.";
-const OAUTH_HELP: &str = "Needs your own UGM ID client in SIMASTER_CLIENT_ID, SIMASTER_CLIENT_SECRET, and SIMASTER_REDIRECT_URI. Signs in with your password each time and approves the client's access for you. Nothing is saved.";
+const OAUTH_HELP: &str = "Needs your own UGM ID client in SIMASTER_CLIENT_ID, SIMASTER_CLIENT_SECRET, and SIMASTER_REDIRECT_URI. Signs in with your saved password, or asks for it, and approves the client's access for you.";
 
 #[derive(Debug, Args)]
 pub struct Kkn {
@@ -79,57 +78,25 @@ enum KknCommand {
         #[command(flatten)]
         selection: SelectionArgs,
         #[command(flatten)]
-        location: LocationArgs,
+        location: OwnLocationArgs,
         #[command(flatten)]
         write: WriteArgs,
     },
     /// Show the checkpoint status for yourself or other students.
     #[command(after_help = READ_EXIT_CODES, after_long_help = format!("{OAUTH_HELP}\n\n{READ_EXIT_CODES}"))]
     Status {
-        /// Target UGM usernames. Omit to check the signed-in operator.
-        #[arg(value_name = "USER", conflicts_with = "locations")]
-        users: Vec<String>,
-        /// JSON file mapping KKN sites and target usernames.
-        #[arg(long, value_name = "FILE")]
-        locations: Option<PathBuf>,
+        #[command(flatten)]
+        targets: TargetArgs,
         #[command(flatten)]
         login: LoginArgs,
     },
     /// Check in yourself or other students to a KKN checkpoint.
     #[command(after_help = WRITE_EXIT_CODES, after_long_help = format!("{OAUTH_HELP}\n\n{WRITE_EXIT_CODES}"))]
     CheckIn {
-        /// Target UGM usernames. Omit to check in the signed-in operator, or everyone in --locations.
-        #[arg(value_name = "USER")]
-        users: Vec<String>,
-        /// The number in the checkpoint's QR code.
-        #[arg(
-            long,
-            value_name = "NUMBER",
-            required_unless_present = "locations",
-            conflicts_with = "locations"
-        )]
-        checkpoint: Option<u64>,
-        /// Latitude in decimal degrees. Sent exactly as given.
-        #[arg(
-            long,
-            allow_negative_numbers = true,
-            value_parser = latitude,
-            required_unless_present = "locations",
-            conflicts_with = "locations"
-        )]
-        latitude: Option<f64>,
-        /// Longitude in decimal degrees. Sent exactly as given.
-        #[arg(
-            long,
-            allow_negative_numbers = true,
-            value_parser = longitude,
-            required_unless_present = "locations",
-            conflicts_with = "locations"
-        )]
-        longitude: Option<f64>,
-        /// JSON file mapping KKN sites and target usernames.
-        #[arg(long, value_name = "FILE")]
-        locations: Option<PathBuf>,
+        #[command(flatten)]
+        targets: TargetArgs,
+        #[command(flatten)]
+        site: SiteArgs,
         #[command(flatten)]
         login: LoginArgs,
         #[command(flatten)]
@@ -290,6 +257,48 @@ struct LocationArgs {
     longitude: f64,
 }
 
+/// Where the student is; saved coordinates are used when both are left out.
+#[derive(Debug, Args)]
+struct OwnLocationArgs {
+    /// Your latitude in decimal degrees. Omit both to use your saved site.
+    #[arg(long, allow_negative_numbers = true, value_parser = latitude, requires = "longitude")]
+    latitude: Option<f64>,
+    /// Your longitude in decimal degrees.
+    #[arg(long, allow_negative_numbers = true, value_parser = longitude, requires = "latitude")]
+    longitude: Option<f64>,
+}
+
+/// Whose checkpoint session to act on; nobody named means the signed-in student.
+#[derive(Debug, Args)]
+struct TargetArgs {
+    /// UGM usernames. Omit them to use your own account.
+    #[arg(value_name = "USER")]
+    users: Vec<String>,
+    /// Everyone listed in your saved sites (kkn.json).
+    #[arg(long, conflicts_with = "users")]
+    all: bool,
+}
+
+/// A checkpoint for this run; saved sites are used when it is left out.
+#[derive(Debug, Args)]
+struct SiteArgs {
+    /// The number in the checkpoint's QR code. Omit it to use saved sites.
+    #[arg(
+        long,
+        value_name = "NUMBER",
+        requires = "latitude",
+        requires = "longitude",
+        conflicts_with = "all"
+    )]
+    checkpoint: Option<u64>,
+    /// Latitude in decimal degrees. Sent exactly as given.
+    #[arg(long, allow_negative_numbers = true, value_parser = latitude, requires = "checkpoint", conflicts_with = "all")]
+    latitude: Option<f64>,
+    /// Longitude in decimal degrees. Sent exactly as given.
+    #[arg(long, allow_negative_numbers = true, value_parser = longitude, requires = "checkpoint", conflicts_with = "all")]
+    longitude: Option<f64>,
+}
+
 #[derive(Debug, Args)]
 struct LoginArgs {
     /// Operator UGM username for OAuth sign-in. Omit it to use the signed-in account.
@@ -327,7 +336,8 @@ struct AttendedActivity {
 #[derive(Serialize)]
 struct CheckpointStatus {
     username: String,
-    checked_in: bool,
+    /// `checked_in`, `not_checked_in`, or `not_found`.
+    status: &'static str,
     session: Option<ActiveSession>,
 }
 
@@ -373,33 +383,14 @@ pub fn run(kkn: Kkn, json: bool) -> Result<(), Error> {
             selection,
             location,
             write,
-        } => run_attend(selection, location.into(), &write, json),
-        KknCommand::Status {
-            users,
-            locations,
-            login,
-        } => run_status(&users, locations.as_deref(), &login, json),
+        } => run_attend(selection, &location, &write, json),
+        KknCommand::Status { targets, login } => run_status(&targets, &login, json),
         KknCommand::CheckIn {
-            users,
-            checkpoint,
-            latitude,
-            longitude,
-            locations,
+            targets,
+            site,
             login,
             write,
-        } => {
-            let single = match (checkpoint, latitude, longitude) {
-                (Some(checkpoint), Some(latitude), Some(longitude)) => Some((
-                    checkpoint,
-                    Coordinates {
-                        latitude,
-                        longitude,
-                    },
-                )),
-                _ => None,
-            };
-            run_check_in(&users, single, locations.as_deref(), &login, &write, json)
-        }
+        } => run_check_in(&targets, &site, &login, &write, json),
     }
 }
 
@@ -542,11 +533,12 @@ fn run_draft(
 
 fn run_attend(
     selection: SelectionArgs,
-    location: Coordinates,
+    location: &OwnLocationArgs,
     write: &WriteArgs,
     json: bool,
 ) -> Result<(), Error> {
     write.check(json)?;
+    let location = location.resolve()?;
     let selection = if selection.due {
         Selection::Due
     } else if selection.today {
@@ -641,30 +633,23 @@ fn attended(activities: Vec<Activity>) -> Vec<AttendedActivity> {
         .collect()
 }
 
-fn run_status(
-    users: &[String],
-    locations_path: Option<&Path>,
-    login: &LoginArgs,
-    json: bool,
-) -> Result<(), Error> {
-    let explicit_targets = if let Some(path) = locations_path {
-        Some(load_locations(path)?.usernames()?)
-    } else if !users.is_empty() {
-        Some(dedup_usernames(users)?)
-    } else {
-        None
-    };
+fn run_status(targets: &TargetArgs, login: &LoginArgs, json: bool) -> Result<(), Error> {
+    let named = targets.named()?;
     let client = oauth_client()?;
     let operator = login.username()?;
-    let targets = explicit_targets.unwrap_or_else(|| vec![operator.clone()]);
     let service = sign_in(&client, &operator, login.password_stdin)?;
-    let statuses = targets
+    let statuses = named
+        .unwrap_or_else(|| vec![operator])
         .into_iter()
         .map(|username| {
-            let session = service.active_session(&username)?;
+            let (status, session) = match service.session_status(&username)? {
+                SessionStatus::CheckedIn(session) => ("checked_in", Some(session)),
+                SessionStatus::NotCheckedIn => ("not_checked_in", None),
+                SessionStatus::NotFound => ("not_found", None),
+            };
             Ok(CheckpointStatus {
                 username,
-                checked_in: session.is_some(),
+                status,
                 session,
             })
         })
@@ -675,89 +660,31 @@ fn run_status(
 }
 
 fn run_check_in(
-    users: &[String],
-    single: Option<(u64, Coordinates)>,
-    locations_path: Option<&Path>,
+    targets: &TargetArgs,
+    site: &SiteArgs,
     login: &LoginArgs,
     write: &WriteArgs,
     json: bool,
 ) -> Result<(), Error> {
     write.check(json)?;
-    let configured_targets = if let Some(path) = locations_path {
-        Some(load_locations(path)?.resolve(users)?)
-    } else if !users.is_empty() {
-        let (checkpoint, location) = single.ok_or_else(|| {
-            Error::Config("--checkpoint, --latitude, and --longitude are required".to_owned())
-        })?;
-        Some(
-            dedup_usernames(users)?
-                .into_iter()
-                .map(|username| CheckInTarget {
-                    username,
-                    site: None,
-                    checkpoint,
-                    location,
-                })
-                .collect(),
-        )
-    } else {
-        None
-    };
-
+    let named = targets.named()?;
+    let operator = login.username()?;
+    let targets = site.targets(named.unwrap_or_else(|| vec![operator.clone()]))?;
     if write.dry_run {
-        let results = match configured_targets {
-            Some(targets) => targets
-                .into_iter()
-                .map(|target| CheckInEntry {
-                    username: Some(target.username),
-                    site: target.site,
-                    checkpoint: target.checkpoint,
-                    location: target.location,
-                    status: CheckInOutcome::DryRun,
-                    session: None,
-                })
-                .collect(),
-            None => {
-                let (checkpoint, location) = single.ok_or_else(|| {
-                    Error::Config(
-                        "--checkpoint, --latitude, and --longitude are required".to_owned(),
-                    )
-                })?;
-                vec![CheckInEntry {
-                    username: login.known_username()?,
-                    site: None,
-                    checkpoint,
-                    location,
-                    status: CheckInOutcome::DryRun,
-                    session: None,
-                }]
-            }
-        };
         let report = CheckInReport {
             dry_run: true,
-            results,
+            results: targets
+                .iter()
+                .map(|target| CheckInEntry::new(target, CheckInOutcome::DryRun, None))
+                .collect(),
         };
-        return print_local(&report, json, format_check_in);
+        return print_local(&report, json, |_| {
+            format!("Dry run. {}", format_targets(&operator, &targets))
+        });
     }
 
     let client = oauth_client()?;
-    let operator = login.username()?;
-    let targets = match configured_targets {
-        Some(targets) => targets,
-        None => {
-            let (checkpoint, location) = single.ok_or_else(|| {
-                Error::Config("--checkpoint, --latitude, and --longitude are required".to_owned())
-            })?;
-            vec![CheckInTarget {
-                username: operator.clone(),
-                site: None,
-                checkpoint,
-                location,
-            }]
-        }
-    };
-
-    write.confirm(&format_check_in_confirmation(&operator, &targets))?;
+    write.confirm(&format_targets(&operator, &targets))?;
     let service = sign_in(&client, &operator, login.password_stdin)?;
     let batch = service
         .check_in_all(&targets)
@@ -774,43 +701,91 @@ fn run_check_in(
     print_with_warnings(&report, "vnext", json, batch.warnings, format_check_in)
 }
 
-fn load_locations(path: &Path) -> Result<LocationsConfig, Error> {
-    let raw = fs::read_to_string(path)?;
-    Ok(LocationsConfig::parse_json(&raw)?)
+/// Read the student's saved KKN sites.
+fn saved_sites() -> Result<LocationsConfig, Error> {
+    let path = simaster::config_dir()
+        .ok_or(simaster::Error::Storage)?
+        .join("kkn.json");
+    match fs::read_to_string(&path) {
+        Ok(raw) => Ok(LocationsConfig::parse_json(&raw)?),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Err(Error::Config(format!(
+            "no saved KKN sites; create {}",
+            path.display()
+        ))),
+        Err(err) => Err(err.into()),
+    }
 }
 
-fn dedup_usernames(users: &[String]) -> Result<Vec<String>, Error> {
-    let mut unique = Vec::with_capacity(users.len());
-    for (index, user) in users.iter().enumerate() {
-        validate_username(user)?;
-        if !users[..index].iter().any(|seen| seen == user) {
-            unique.push(user.clone());
+impl OwnLocationArgs {
+    fn resolve(&self) -> Result<Coordinates, Error> {
+        if let (Some(latitude), Some(longitude)) = (self.latitude, self.longitude) {
+            return Ok(Coordinates {
+                latitude,
+                longitude,
+            });
         }
+        let username = Web::open()?.status()?.ok_or(simaster::Error::Required)?;
+        let site = saved_sites()?.resolve(&[username])?.remove(0);
+        Ok(site.location)
     }
-    Ok(unique)
+}
+
+impl TargetArgs {
+    /// The usernames asked for, or `None` for the signed-in student.
+    fn named(&self) -> Result<Option<Vec<String>>, Error> {
+        if self.all {
+            return Ok(Some(saved_sites()?.usernames()?));
+        }
+        let mut named = Vec::with_capacity(self.users.len());
+        for user in &self.users {
+            validate_username(user)?;
+            if !named.contains(user) {
+                named.push(user.clone());
+            }
+        }
+        Ok((!named.is_empty()).then_some(named))
+    }
+}
+
+impl SiteArgs {
+    /// Send everyone to the given checkpoint, or each to their saved site.
+    fn targets(&self, usernames: Vec<String>) -> Result<Vec<CheckInTarget>, Error> {
+        let (Some(checkpoint), Some(latitude), Some(longitude)) =
+            (self.checkpoint, self.latitude, self.longitude)
+        else {
+            return Ok(saved_sites()?.resolve(&usernames)?);
+        };
+        Ok(usernames
+            .into_iter()
+            .map(|username| CheckInTarget {
+                username,
+                site: None,
+                checkpoint,
+                location: Coordinates {
+                    latitude,
+                    longitude,
+                },
+            })
+            .collect())
+    }
 }
 
 impl LoginArgs {
-    /// The named account or the signed-in one, without prompting.
-    fn known_username(&self) -> Result<Option<String>, Error> {
-        if let Some(username) = &self.username {
-            validate_username(username)?;
-            return Ok(Some(username.clone()));
-        }
-        Ok(Web::open()?.status()?)
-    }
-
-    /// The named account, the signed-in one, or one typed at the prompt.
+    /// The named account, the signed-in or saved one, or one typed at the prompt.
     fn username(&self) -> Result<String, Error> {
-        if let Some(username) = self.known_username()? {
-            return Ok(username);
-        }
-        if self.password_stdin || !io::stdin().is_terminal() {
+        let username = if let Some(username) = &self.username {
+            username.clone()
+        } else if let Some(username) = Web::open()?.status()? {
+            username
+        } else if let Some(saved) = SavedPassword::load()? {
+            saved.username
+        } else if self.password_stdin || !io::stdin().is_terminal() {
             return Err(Error::Config(
                 "--username is required when no account is signed in".to_owned(),
             ));
-        }
-        let username = prompt("UGM username: ")?;
+        } else {
+            prompt("UGM username: ")?
+        };
         validate_username(&username)?;
         Ok(username)
     }
@@ -839,11 +814,15 @@ fn sign_in(
 ) -> Result<Checkpoint, Error> {
     let password = if password_stdin {
         read_password_stdin()?
+    } else if let Some(saved) = SavedPassword::load()?.filter(|saved| saved.username == username) {
+        let token =
+            oauth::sign_in(client, username, &saved.password).map_err(saved_password_error)?;
+        return Ok(Checkpoint::new(token)?);
     } else if io::stdin().is_terminal() {
         rpassword::prompt_password("UGM password: ")?
     } else {
         return Err(Error::Config(
-            "a terminal is needed for the password (or pass --password-stdin)".to_owned(),
+            "a terminal is needed for the password (or save it with `simaster auth login --save-password`, or pass --password-stdin)".to_owned(),
         ));
     };
     let token = oauth::sign_in(client, username, &password)?;
@@ -1068,11 +1047,7 @@ fn format_statuses(statuses: &[CheckpointStatus]) -> String {
         "USERNAME", "STATUS", "CHECKPOINT"
     );
     for item in statuses {
-        let state = if item.checked_in {
-            "checked in"
-        } else {
-            "not checked in"
-        };
+        let state = item.status.replace('_', " ");
         let location = item
             .session
             .as_ref()
@@ -1092,34 +1067,13 @@ fn format_statuses(statuses: &[CheckpointStatus]) -> String {
     out
 }
 
-fn format_check_in_confirmation(operator: &str, targets: &[CheckInTarget]) -> String {
-    if let [target] = targets {
-        let site = target
-            .site
-            .as_deref()
-            .map(|name| format!(" ({name})"))
-            .unwrap_or_default();
-        return if target.username == operator {
-            format!(
-                "Check in {}{site} to checkpoint {} at {}.\n",
-                target.username, target.checkpoint, target.location
-            )
-        } else {
-            format!(
-                "Check in {}{site} to checkpoint {} at {} (signed in as {operator}).\n",
-                target.username, target.checkpoint, target.location
-            )
-        };
-    }
-    let user_width = targets
+fn format_targets(operator: &str, targets: &[CheckInTarget]) -> String {
+    let width = targets
         .iter()
         .map(|target| target.username.len())
         .max()
         .unwrap_or(0);
-    let mut out = format!(
-        "Check in {} accounts (signed in as {operator}):\n",
-        targets.len()
-    );
+    let mut out = format!("Check in, signed in as {operator}:\n");
     for target in targets {
         let site = target
             .site
@@ -1128,7 +1082,7 @@ fn format_check_in_confirmation(operator: &str, targets: &[CheckInTarget]) -> St
             .unwrap_or_default();
         let _ = writeln!(
             out,
-            "  {:<user_width$}{site}  checkpoint {} at {}",
+            "  {:<width$}{site}  checkpoint {} at {}",
             target.username, target.checkpoint, target.location
         );
     }
@@ -1136,48 +1090,8 @@ fn format_check_in_confirmation(operator: &str, targets: &[CheckInTarget]) -> St
 }
 
 fn format_check_in(report: &CheckInReport) -> String {
-    if report.dry_run {
-        if let [entry] = report.results.as_slice() {
-            let who = match (&entry.username, &entry.site) {
-                (Some(user), Some(site)) => format!(" {user} ({site})"),
-                (Some(user), None) => format!(" {user}"),
-                (None, _) => String::new(),
-            };
-            return format!(
-                "Dry run: would check in{who} to checkpoint {} at {}.\n",
-                entry.checkpoint, entry.location
-            );
-        }
-        let user_width = report
-            .results
-            .iter()
-            .filter_map(|entry| entry.username.as_deref())
-            .map(str::len)
-            .max()
-            .unwrap_or(0);
-        let mut out = format!(
-            "Dry run: would check in {} accounts:\n",
-            report.results.len()
-        );
-        for entry in &report.results {
-            let user = entry.username.as_deref().unwrap_or("-");
-            let site = entry
-                .site
-                .as_deref()
-                .map(|name| format!("  {name}"))
-                .unwrap_or_default();
-            let _ = writeln!(
-                out,
-                "  {user:<user_width$}{site}  checkpoint {} at {}",
-                entry.checkpoint, entry.location
-            );
-        }
-        return out;
-    }
-
     let mut out = String::new();
     for entry in &report.results {
-        let user = entry.username.as_deref().unwrap_or("-");
         let label = match entry.status {
             CheckInOutcome::CheckedIn => "Checked in",
             CheckInOutcome::AlreadyCheckedIn => "Already checked in",
@@ -1191,7 +1105,7 @@ fn format_check_in(report: &CheckInReport) -> String {
             ),
             None => format!(" (checkpoint {})", entry.checkpoint),
         };
-        let _ = writeln!(out, "{label}: {user}{detail}");
+        let _ = writeln!(out, "{label}: {}{detail}", entry.username);
     }
     out
 }

@@ -4,7 +4,10 @@ use clap::{Args, Subcommand};
 use serde::Serialize;
 use simaster::{
     Error as CoreError,
-    auth::web::{Challenge, Web},
+    auth::{
+        password::SavedPassword,
+        web::{Challenge, Web},
+    },
 };
 
 use crate::{error::Error, output};
@@ -30,10 +33,13 @@ enum AuthCommand {
         /// Read the UGM password from stdin instead of prompting.
         #[arg(long)]
         password_stdin: bool,
+        /// Save the password on this computer, unencrypted, in a file only you can read.
+        #[arg(long)]
+        save_password: bool,
     },
     /// Show safe metadata for the local session.
     Status,
-    /// Remove the local session credentials.
+    /// Remove the local session and the saved password.
     Logout,
 }
 
@@ -42,56 +48,84 @@ pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
         AuthCommand::Login {
             username,
             password_stdin,
-        } => web_login(username.as_deref(), password_stdin, json),
+            save_password,
+        } => web_login(username, password_stdin, save_password, json),
         AuthCommand::Status => {
             let username = Web::open()?.status()?;
             print_status(username.as_deref(), "local", json)
         }
         AuthCommand::Logout => {
-            let removed = Web::open()?.logout()?;
+            // Try both, so a failure on one never leaves the other behind.
+            let password = SavedPassword::delete();
+            let session = Web::open()?.logout();
+            let removed = password? | session?;
             if json {
                 print_data(serde_json::json!({"removed": removed}), "local")
             } else {
-                output::print_text("Local session cleared.\n")
+                output::print_text("Local session and saved password cleared.\n")
             }
         }
     }
 }
 
-fn web_login(username: Option<&str>, password_stdin: bool, json: bool) -> Result<(), Error> {
+fn web_login(
+    username: Option<String>,
+    password_stdin: bool,
+    save_password: bool,
+    json: bool,
+) -> Result<(), Error> {
     let mut web = Web::open()?;
-    if let Some(username) = web.reuse(username)? {
+    // Read this first: `reuse` forgets an expired session.
+    let account = username.clone().or(web.status()?);
+    if !save_password && let Some(username) = web.reuse(username.as_deref())? {
         return print_status(Some(&username), "web", json);
     }
+    if !save_password
+        && !password_stdin
+        && let Some(saved) = SavedPassword::load()?
+        && account.is_none_or(|account| account == saved.username)
+    {
+        web.login(&saved.username, &saved.password, human_answer)
+            .map_err(saved_password_error)?;
+        return print_status(Some(&saved.username), "web", json);
+    }
 
-    let (username, password) = if password_stdin {
-        let username = match username {
-            Some(username) => username.to_owned(),
-            None if io::stdin().is_terminal() => prompt("UGM username: ")?,
-            None => {
-                return Err(Error::Config(
-                    "--username is required with --password-stdin when stdin is not a terminal"
-                        .to_owned(),
-                ));
-            }
-        };
-        let password = read_password_stdin()?;
-        (username, password)
-    } else {
-        if !io::stdin().is_terminal() {
+    if !password_stdin && !io::stdin().is_terminal() {
+        return Err(Error::Config(
+            "web login needs a terminal for credentials (or pass --username <user> --password-stdin)".to_owned(),
+        ));
+    }
+    let username = match username {
+        Some(username) => username,
+        None if io::stdin().is_terminal() => prompt("UGM username: ")?,
+        None => {
             return Err(Error::Config(
-                "web login needs a terminal for credentials (or pass --username <user> --password-stdin)".to_owned(),
+                "--username is required with --password-stdin when stdin is not a terminal"
+                    .to_owned(),
             ));
         }
-        let username = match username {
-            Some(username) => username.to_owned(),
-            None => prompt("UGM username: ")?,
-        };
-        let password = rpassword::prompt_password("UGM password: ")?;
-        (username, password)
+    };
+    let password = if password_stdin {
+        read_password_stdin()?
+    } else {
+        rpassword::prompt_password("UGM password: ")?
     };
     web.login(&username, &password, human_answer)?;
+    if save_password {
+        let saved = SavedPassword { username, password };
+        saved.save()?;
+        eprintln!("Password saved unencrypted. `simaster auth logout` removes it.");
+        return print_status(Some(&saved.username), "web", json);
+    }
     print_status(Some(&username), "web", json)
+}
+
+/// Say which password was wrong when the user didn't type it.
+pub(super) fn saved_password_error(error: CoreError) -> Error {
+    match error {
+        CoreError::CredentialsRejected => Error::SavedPasswordRejected,
+        error => error.into(),
+    }
 }
 
 pub(super) fn read_password_stdin() -> Result<String, Error> {
@@ -134,6 +168,7 @@ fn human_answer(challenge: Challenge) -> Result<String, CoreError> {
 }
 
 fn print_status(username: Option<&str>, source: &'static str, json: bool) -> Result<(), Error> {
+    let password_saved = SavedPassword::load()?.is_some();
     if json {
         return print_data(
             serde_json::json!({
@@ -143,15 +178,20 @@ fn print_status(username: Option<&str>, source: &'static str, json: bool) -> Res
                 "scopes": [],
                 "expires_at_unix": null,
                 "storage": "file",
+                "password_saved": password_saved,
             }),
             source,
         );
     }
 
-    output::print_text(match username {
+    let mut text = match username {
         Some(account) => format!("Session: signed in (web)\nAccount: {account}\n"),
         None => "Session: signed out\n".to_owned(),
-    })
+    };
+    if password_saved {
+        text.push_str("Password: saved\n");
+    }
+    output::print_text(text)
 }
 
 fn print_data(data: impl Serialize, source: &'static str) -> Result<(), Error> {

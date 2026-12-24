@@ -245,6 +245,8 @@ const KKN_WRITES: [&[&str]; 6] = [
     &[
         "kkn",
         "check-in",
+        "--username",
+        "mock.user",
         "--checkpoint",
         "123",
         "--latitude",
@@ -343,92 +345,105 @@ fn kkn_rejects_malformed_refs_and_coordinates() {
             "--longitude",
             "110.2",
         ][..],
-        &["kkn", "check-in"][..],
+        &["kkn", "attend", "--due", "--latitude", "-7.9"][..],
+        &["kkn", "check-in", "--checkpoint", "123"][..],
+        &["kkn", "check-in", "alice.mock", "--all"][..],
+        &["kkn", "status", "alice.mock", "--all"][..],
         &[
             "kkn",
             "check-in",
-            "--checkpoint",
-            "123",
+            "--all",
             "--latitude",
             "-7.9",
             "--longitude",
             "110.2",
-            "--locations",
-            "group.json",
         ][..],
-        &["kkn", "status", "alice.mock", "--locations", "group.json"][..],
     ] {
         simaster().args(args).assert().code(2);
     }
 }
 
+#[cfg(target_os = "linux")]
 #[test]
-fn kkn_check_in_dry_run_supports_multiple_users_and_locations_file() {
-    let (code, value) = run_kkn_write(
-        &[
-            "kkn",
-            "check-in",
-            "alice.mock",
-            "bob.mock",
-            "alice.mock",
-            "--checkpoint",
-            "123",
-            "--latitude",
-            "-7.9",
-            "--longitude",
-            "110.2",
-        ],
-        &["--dry-run"],
-    );
-    assert_eq!(code, Some(0), "{value}");
-    assert_eq!(value["data"]["dry_run"], true);
-    assert_eq!(value["data"]["results"].as_array().unwrap().len(), 2);
-    assert_eq!(value["data"]["results"][0]["username"], "alice.mock");
-    assert_eq!(value["data"]["results"][0]["status"], "dry_run");
-    assert_eq!(value["data"]["results"][1]["username"], "bob.mock");
+fn kkn_uses_saved_sites_and_account() {
+    let home = tempfile::tempdir().unwrap();
+    let dir = home.path().join("simaster");
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    let run = |args: &[&str]| {
+        let output = simaster()
+            .args(args)
+            .arg("--json")
+            .env("XDG_CONFIG_HOME", home.path())
+            .output()
+            .unwrap();
+        let document = if output.status.success() {
+            &output.stdout
+        } else {
+            &output.stderr
+        };
+        let value: serde_json::Value = serde_json::from_slice(document).unwrap();
+        (output.status.code(), value)
+    };
 
-    let dir = tempfile::tempdir().unwrap();
-    let locations_file = dir.path().join("group.json");
+    let password_file = dir.join("sessions").join("password.json");
     std::fs::write(
-        &locations_file,
+        &password_file,
+        r#"{"username":"alice.mock","password":"mock-password"}"#,
+    )
+    .unwrap();
+    let (_, status) = run(&["auth", "status"]);
+    assert_eq!(status["data"]["password_saved"], true);
+    assert!(!status.to_string().contains("mock-password"));
+
+    let (code, value) = run(&["kkn", "check-in", "--dry-run"]);
+    assert_eq!(code, Some(1));
+    assert_eq!(value["error"]["code"], "CONFIG");
+
+    std::fs::write(
+        dir.join("kkn.json"),
         r#"{
             "locations": {
                 "desa_a": { "checkpoint": 111, "latitude": -7.93, "longitude": 110.27 },
                 "desa_b": { "checkpoint": 222, "latitude": -7.95, "longitude": 110.30 }
             },
-            "users": {
-                "alice.mock": "desa_a",
-                "charlie.mock": "desa_b"
-            }
+            "users": { "alice.mock": "desa_a", "bob.mock": "desa_b" }
         }"#,
     )
     .unwrap();
-    let locations_path = locations_file.to_str().unwrap();
-
-    let (code, value) = run_kkn_write(
-        &["kkn", "check-in", "--locations", locations_path],
-        &["--dry-run"],
+    let checkpoints = |args: &[&str]| {
+        let (code, value) = run(args);
+        assert_eq!(code, Some(0), "{value}");
+        value["data"]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["checkpoint"].as_u64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    // Nobody named means the operator alone, never the whole group.
+    assert_eq!(checkpoints(&["kkn", "check-in", "--dry-run"]), [111]);
+    assert_eq!(
+        checkpoints(&["kkn", "check-in", "bob.mock", "bob.mock", "--dry-run"]),
+        [222]
     );
-    assert_eq!(code, Some(0), "{value}");
-    assert_eq!(value["data"]["results"].as_array().unwrap().len(), 2);
-    assert_eq!(value["data"]["results"][0]["username"], "alice.mock");
-    assert_eq!(value["data"]["results"][0]["site"], "desa_a");
-    assert_eq!(value["data"]["results"][0]["checkpoint"], 111);
-    assert_eq!(value["data"]["results"][1]["username"], "charlie.mock");
-    assert_eq!(value["data"]["results"][1]["site"], "desa_b");
-    assert_eq!(value["data"]["results"][1]["checkpoint"], 222);
-
-    // Selecting an unmapped user with no default_location must fail before touching SIMASTER.
-    let (code, value) = run_kkn_write(
-        &[
-            "kkn",
-            "check-in",
-            "unmapped.mock",
-            "--locations",
-            locations_path,
-        ],
-        &["--dry-run"],
+    assert_eq!(
+        checkpoints(&["kkn", "check-in", "--all", "--dry-run"]),
+        [111, 222]
     );
-    assert_eq!(code, Some(1), "{value}");
+    let (code, value) = run(&["kkn", "check-in", "unmapped.mock", "--dry-run"]);
+    assert_eq!(code, Some(1));
     assert_eq!(value["error"]["code"], "INVALID_INPUT");
+
+    std::fs::write(
+        dir.join("sessions").join("web.json"),
+        r#"{"username":"bob.mock","cookie":"mock-cookie"}"#,
+    )
+    .unwrap();
+    let (code, value) = run(&["kkn", "attend", "--today", "--dry-run"]);
+    assert_eq!(code, Some(0), "{value}");
+    assert_eq!(value["data"]["location"]["latitude"], -7.95);
+
+    let (_, logout) = run(&["auth", "logout"]);
+    assert_eq!(logout["data"]["removed"], true);
+    assert!(!password_file.exists());
 }

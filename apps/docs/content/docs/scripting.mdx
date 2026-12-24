@@ -38,4 +38,4 @@ simaster never prints passwords, cookies, or tokens. Don't pass your password on
 
 Only the [`kkn`](./kkn.mdx) commands can change anything in SIMASTER. They refuse to run without `--allow-write`, and a script also has to pass `--yes`. Try `--dry-run` first.
 
-Don't retry a failed write blindly. After `NETWORK` or `UPSTREAM_CHANGED`, read `simaster kkn logbook` to see whether the change was saved.
+Don't retry a failed write blindly. After `NETWORK` or `UPSTREAM_CHANGED`, check whether the change was saved: run `simaster kkn status` with the same usernames after `kkn check-in`, or `simaster kkn logbook` after any other command.

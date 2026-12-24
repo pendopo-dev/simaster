@@ -66,8 +66,9 @@ When a command fails with `--json`, stdout stays empty and simaster prints an er
 | `scopes`          | Always an empty array for now          |
 | `expires_at_unix` | Always `null` for now                  |
 | `storage`         | Always `file`                          |
+| `password_saved`  | Whether a password is saved            |
 
-`auth logout` returns `data.removed`, which is `true` when a session was deleted.
+`auth logout` returns `data.removed`, which is `true` when a session or saved password was deleted.
 
 ### `whoami`, `profile show`
 
@@ -176,6 +177,6 @@ An array of groupmates with `name`, `nim`, `group`, and `selected`.
 
 ### `kkn status`, `kkn check-in`
 
-`kkn status` returns an array of accounts with `username`, `checked_in`, and `session`. `session` is `null` or has `location` and `checked_in_at`, both of which can be `null`.
+`kkn status` returns an array of accounts with `username`, `status` (`checked_in`, `not_checked_in`, or `not_found`), and `session`. `session` is `null` or has `location` and `checked_in_at`, both of which can be `null`.
 
-`kkn check-in` returns `dry_run` and `results`, an array of per-account entries with `username` (`null` on an unsigned-in self dry run), `site` (the location key from `--locations`, or `null`), `checkpoint`, `location`, `status` (`dry_run`, `checked_in`, or `already_checked_in`), and `session`.
+`kkn check-in` returns `dry_run` and `results`, an array of per-account entries with `username`, `site` (the name in `kkn.json`, or `null`), `checkpoint`, `location`, `status` (`dry_run`, `checked_in`, or `already_checked_in`), and `session`.

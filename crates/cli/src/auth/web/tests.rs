@@ -321,12 +321,7 @@ fn rejected_cas_credentials_fail_as_auth_not_browser_required() {
     );
     portal_thread.join().unwrap();
     cas_thread.join().unwrap();
-    assert!(matches!(
-        result,
-        Err(super::Error::Failed(
-            "UGM CAS returned the sign-in page; check the username and password"
-        ))
-    ));
+    assert!(matches!(result, Err(super::Error::CredentialsRejected)));
 }
 
 #[test]
