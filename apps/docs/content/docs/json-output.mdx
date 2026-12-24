@@ -176,6 +176,6 @@ An array of groupmates with `name`, `nim`, `group`, and `selected`.
 
 ### `kkn status`, `kkn check-in`
 
-`kkn status` returns `checked_in` and `session`. `session` is `null` or has `location` and `checked_in_at`, both of which can be `null`.
+`kkn status` returns an array of accounts with `username`, `checked_in`, and `session`. `session` is `null` or has `location` and `checked_in_at`, both of which can be `null`.
 
-`kkn check-in` returns `dry_run`, `checkpoint`, `location`, `already_checked_in`, and `session`.
+`kkn check-in` returns `dry_run` and `results`, an array of per-account entries with `username` (`null` on an unsigned-in self dry run), `site` (the location key from `--locations`, or `null`), `checkpoint`, `location`, `status` (`dry_run`, `checked_in`, or `already_checked_in`), and `session`.

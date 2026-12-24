@@ -22,7 +22,7 @@ Best-effort, not a contractual SLA: acknowledgement within 3 business days; asse
 | Secret leakage in output, logs, errors, fixtures, or docs.                                              | UGM servers, SIMASTER, SSO, or the mobile app. Report those to UGM.                       |
 | Auth bypass, session fixation, or a session leaking to another account.                                 | Social engineering, phishing, or physical access.                                         |
 | Insecure storage, a plaintext fallback without warning, insecure defaults, or missing write safeguards. | Denial of service, flooding, brute force, or missing headers on a host we do not control. |
-| IDOR or cross-account access in this CLI's code or fixtures.                                            | Reports requiring another person's account, data, or credentials.                         |
+| Unintended IDOR or cross-account leakage in this CLI's code or fixtures.                                | Reports requiring another person's account, data, or credentials.                         |
 | Reachable dependency or supply-chain issues.                                                            | CAPTCHA solving, MFA bypass, or rate-limit evasion.                                       |
 | Documentation that could expose credentials or personal data.                                           |                                                                                           |
 
@@ -36,6 +36,7 @@ We will not pursue legal action or report a researcher for accidental, good-fait
 
 - **No passwords in argv, no secrets in logs.** Read passwords from a prompt or stdin. Never log passwords, cookies, CAPTCHA answers, or full response bodies; redact errors.
 - **One local session file, no reuse.** The session lives in the user config directory, in a `0700` folder and a `0600` file on Unix, and never in a project directory. A checkout has no credential file, and a session belongs to one person.
+- **Delegated KKN checkpoint check-in requires explicit targets and consent.** SIMASTER's vNext checkpoint service accepts a target username in the request path with one operator's OAuth token. `simaster kkn status` and `simaster kkn check-in` expose this explicitly through command-line usernames or a `--locations` file; the operator must have each person's consent. Only the operator signs in (with an in-memory token that is never saved), other people's credentials are never stored, and `kkn check-in` lists every target username and checkpoint for confirmation before sending unless `--yes` is given.
 
 ## Upstream risk
 

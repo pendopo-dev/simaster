@@ -96,10 +96,11 @@ the same terms, without additional conditions.
 
 `simaster` is an unofficial project. It is **not affiliated with, endorsed by,
 or supported by Universitas Gadjah Mada (UGM)**. Use it only with your own
-account, in compliance with UGM policies and applicable law. The project does
-not provide credentials, does not bypass authentication or authorization, and
-comes with no warranty. You are responsible for the requests you make and for
-protecting your own data.
+account—or for KKN groupmates who have given you explicit consent for
+checkpoint check-in—in compliance with UGM policies and applicable law. The
+project does not provide credentials, does not bypass authentication or
+authorization, and comes with no warranty. You are responsible for the requests
+you make and for protecting your own data.
 
 ## Acknowledgements
 

@@ -22,6 +22,20 @@ pub enum Error {
         unscheduled: Vec<String>,
     },
 
+    /// Check-in stopped or failed for some accounts; `checked_in` was saved anyway.
+    #[error(
+        "{source}{}; checked in: {}{}",
+        list("; failed: ", failed, ""),
+        list("", checked_in, "none"),
+        list("; already checked in: ", already_checked_in, "")
+    )]
+    CheckIn {
+        source: simaster::Error,
+        failed: Vec<String>,
+        checked_in: Vec<String>,
+        already_checked_in: Vec<String>,
+    },
+
     #[error("this command changes data in SIMASTER; pass --allow-write to run it")]
     WriteNotAllowed,
 
@@ -38,7 +52,9 @@ pub enum Error {
 impl Error {
     pub fn code(&self) -> &'static str {
         match self {
-            Self::Core(err) | Self::Attendance { source: err, .. } => err.code(),
+            Self::Core(err)
+            | Self::Attendance { source: err, .. }
+            | Self::CheckIn { source: err, .. } => err.code(),
             Self::Config(_) => "CONFIG",
             Self::WriteNotAllowed => "WRITE_NOT_ALLOWED",
             Self::Cancelled => "CANCELLED",
@@ -71,7 +87,9 @@ impl Error {
 
     pub fn exit_code(&self) -> ExitCode {
         match self {
-            Self::Core(err) | Self::Attendance { source: err, .. } => core_exit_code(err),
+            Self::Core(err)
+            | Self::Attendance { source: err, .. }
+            | Self::CheckIn { source: err, .. } => core_exit_code(err),
             Self::WriteNotAllowed => ExitCode::from(7),
             _ => ExitCode::FAILURE,
         }

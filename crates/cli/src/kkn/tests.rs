@@ -6,7 +6,10 @@ use jiff::civil::date;
 use tiny_http::{Header, Method, Response, Server};
 
 use super::{
-    checkpoint::{ActiveSession, Checkpoint},
+    checkpoint::{
+        ActiveSession, CheckInOutcome, CheckInTarget, Checkpoint, LocationsConfig,
+        validate_username,
+    },
     *,
 };
 use crate::auth::oauth::{AccessToken, Client, sign_in_at};
@@ -394,50 +397,244 @@ fn oauth_signs_in_through_cas_and_consent() {
 }
 
 #[test]
-fn checkpoint_checks_in_the_token_owner_and_maps_unknown_checkpoints() {
+fn checkpoint_checks_in_multiple_students_and_maps_unknown_checkpoints() {
     let (server, origin) = server();
-    let session = "/vnext/v1/checkpoint/get_active_session/mock-student";
+    let alice_session = "/vnext/v1/checkpoint/get_active_session/alice.mock";
+    let bob_session = "/vnext/v1/checkpoint/get_active_session/bob.mock";
     let handle = serve(
         server,
         vec![
-            get(session, r#"{"check_point_log_id":null}"#),
+            get(alice_session, r#"{"check_point_log_id":null}"#),
             post(
-                "/vnext/v1/checkpoint/checkin/mock-student/123?lat=-7.931&long=110.272",
+                "/vnext/v1/checkpoint/checkin/alice.mock/123?lat=-7.931&long=110.272",
                 "{}",
             ),
             get(
-                session,
+                alice_session,
                 r#"{"check_point_log_id":9,"check_point_nama":"Desa Mock","check_point_log_check_in":"2026-07-02 08:00:00"}"#,
+            ),
+            get(
+                bob_session,
+                r#"{"check_point_log_id":10,"check_point_nama":"Desa Mock","check_point_log_check_in":"2026-07-02 07:55:00"}"#,
             ),
             Exchange {
                 status: 302,
                 header: Some(("Location", "https://simaster.ugm.ac.id/notfound".to_owned())),
                 ..post(
-                    "/vnext/v1/checkpoint/checkin/mock-student/404?lat=-7.931&long=110.272",
+                    "/vnext/v1/checkpoint/checkin/alice.mock/404?lat=-7.931&long=110.272",
                     "",
                 )
             },
         ],
     );
-    let service = Checkpoint::at(
-        &origin,
-        AccessToken("mock-token".to_owned()),
-        "mock-student",
-    )
-    .unwrap();
-    assert_eq!(service.active_session().unwrap(), None);
-    service.check_in(123, HERE).unwrap();
+    let service = Checkpoint::at(&origin, AccessToken("mock-token".to_owned())).unwrap();
+    assert_eq!(service.active_session("alice.mock").unwrap(), None);
+    service.check_in("alice.mock", 123, HERE).unwrap();
     assert_eq!(
-        service.active_session().unwrap(),
+        service.active_session("alice.mock").unwrap(),
         Some(ActiveSession {
             location: Some("Desa Mock".to_owned()),
             checked_in_at: Some("2026-07-02 08:00:00".to_owned()),
         })
     );
+    assert_eq!(
+        service.active_session("bob.mock").unwrap(),
+        Some(ActiveSession {
+            location: Some("Desa Mock".to_owned()),
+            checked_in_at: Some("2026-07-02 07:55:00".to_owned()),
+        })
+    );
     assert!(matches!(
-        service.check_in(404, HERE),
+        service.check_in("alice.mock", 404, HERE),
         Err(Error::NotFound(_))
     ));
     let received = handle.join().unwrap();
     assert_eq!(received[1].headers["authorization"], "Bearer mock-token");
+    assert_eq!(received[3].headers["authorization"], "Bearer mock-token");
+}
+
+#[test]
+fn checkpoint_batch_skips_active_and_continues_past_not_found() {
+    let (server, origin) = server();
+    let handle = serve(
+        server,
+        vec![
+            get(
+                "/vnext/v1/checkpoint/get_active_session/already.mock",
+                r#"{"check_point_log_id":1,"check_point_nama":"Desa A","check_point_log_check_in":"2026-07-02 07:00:00"}"#,
+            ),
+            get(
+                "/vnext/v1/checkpoint/get_active_session/missing.mock",
+                r#"{"check_point_log_id":null}"#,
+            ),
+            Exchange {
+                status: 302,
+                header: Some(("Location", "https://simaster.ugm.ac.id/notfound".to_owned())),
+                ..post(
+                    "/vnext/v1/checkpoint/checkin/missing.mock/123?lat=-7.931&long=110.272",
+                    "",
+                )
+            },
+            get(
+                "/vnext/v1/checkpoint/get_active_session/fresh.mock",
+                r#"{"check_point_log_id":null}"#,
+            ),
+            post(
+                "/vnext/v1/checkpoint/checkin/fresh.mock/456?lat=-7.95&long=110.3",
+                "{}",
+            ),
+            get(
+                "/vnext/v1/checkpoint/get_active_session/fresh.mock",
+                r#"{"check_point_log_id":2,"check_point_nama":"Desa B","check_point_log_check_in":"2026-07-02 08:05:00"}"#,
+            ),
+        ],
+    );
+    let service = Checkpoint::at(&origin, AccessToken("mock-token".to_owned())).unwrap();
+    let targets = vec![
+        CheckInTarget {
+            username: "already.mock".to_owned(),
+            site: Some("desa_a".to_owned()),
+            checkpoint: 123,
+            location: HERE,
+        },
+        CheckInTarget {
+            username: "missing.mock".to_owned(),
+            site: Some("desa_a".to_owned()),
+            checkpoint: 123,
+            location: HERE,
+        },
+        CheckInTarget {
+            username: "fresh.mock".to_owned(),
+            site: Some("desa_b".to_owned()),
+            checkpoint: 456,
+            location: Coordinates {
+                latitude: -7.95,
+                longitude: 110.3,
+            },
+        },
+    ];
+    let err = service.check_in_all(&targets).unwrap_err();
+    assert!(matches!(err.source, Error::NotFound(ref msg) if msg.contains("missing.mock")));
+    assert_eq!(err.checked_in, vec!["fresh.mock"]);
+    assert_eq!(err.already_checked_in, vec!["already.mock"]);
+    handle.join().unwrap();
+}
+
+#[test]
+fn checkpoint_batch_succeeds_with_warning_when_session_not_visible_yet() {
+    let (server, origin) = server();
+    let handle = serve(
+        server,
+        vec![
+            get(
+                "/vnext/v1/checkpoint/get_active_session/alice.mock",
+                r#"{"check_point_log_id":null}"#,
+            ),
+            post(
+                "/vnext/v1/checkpoint/checkin/alice.mock/123?lat=-7.931&long=110.272",
+                "{}",
+            ),
+            get(
+                "/vnext/v1/checkpoint/get_active_session/alice.mock",
+                r#"{"check_point_log_id":null}"#,
+            ),
+        ],
+    );
+    let service = Checkpoint::at(&origin, AccessToken("mock-token".to_owned())).unwrap();
+    let batch = service
+        .check_in_all(&[CheckInTarget {
+            username: "alice.mock".to_owned(),
+            site: None,
+            checkpoint: 123,
+            location: HERE,
+        }])
+        .unwrap();
+    assert_eq!(batch.results.len(), 1);
+    assert_eq!(batch.results[0].status, CheckInOutcome::CheckedIn);
+    assert_eq!(batch.results[0].session, None);
+    assert_eq!(batch.warnings.len(), 1);
+    assert!(batch.warnings[0].contains("alice.mock"));
+    handle.join().unwrap();
+}
+
+#[test]
+fn locations_config_resolves_all_users_subsets_and_defaults() {
+    let config = LocationsConfig::parse_json(
+        r#"{
+            "locations": {
+                "desa_a": { "checkpoint": 111, "latitude": -7.93, "longitude": 110.27 },
+                "desa_b": { "checkpoint": 222, "latitude": -7.95, "longitude": 110.30 }
+            },
+            "users": {
+                "bob.mock": "desa_b",
+                "alice.mock": "desa_a"
+            },
+            "default_location": "desa_a"
+        }"#,
+    )
+    .unwrap();
+    assert_eq!(config.usernames().unwrap(), vec!["alice.mock", "bob.mock"]);
+
+    let all = config.resolve(&[]).unwrap();
+    assert_eq!(all.len(), 2);
+    assert_eq!(all[0].username, "alice.mock");
+    assert_eq!(all[0].site.as_deref(), Some("desa_a"));
+    assert_eq!(all[0].checkpoint, 111);
+    assert_eq!(all[1].username, "bob.mock");
+    assert_eq!(all[1].site.as_deref(), Some("desa_b"));
+    assert_eq!(all[1].checkpoint, 222);
+
+    let subset = config
+        .resolve(&[
+            "bob.mock".to_owned(),
+            "dave.mock".to_owned(),
+            "bob.mock".to_owned(),
+        ])
+        .unwrap();
+    assert_eq!(subset.len(), 2);
+    assert_eq!(subset[0].username, "bob.mock");
+    assert_eq!(subset[0].checkpoint, 222);
+    assert_eq!(subset[1].username, "dave.mock");
+    assert_eq!(subset[1].site.as_deref(), Some("desa_a"));
+    assert_eq!(subset[1].checkpoint, 111);
+}
+
+#[test]
+fn locations_config_rejects_invalid_and_ambiguous_inputs() {
+    for bad in [
+        // Unknown field (e.g. legacy qr_value)
+        r#"{"locations":{"a":{"qr_value":1,"latitude":-7.9,"longitude":110.2}},"users":{"u":"a"}}"#,
+        // Out-of-range latitude
+        r#"{"locations":{"a":{"checkpoint":1,"latitude":95.0,"longitude":110.2}},"users":{"u":"a"}}"#,
+        // Undefined default_location
+        r#"{"locations":{"a":{"checkpoint":1,"latitude":-7.9,"longitude":110.2}},"default_location":"missing"}"#,
+        // User mapped to undefined location
+        r#"{"locations":{"a":{"checkpoint":1,"latitude":-7.9,"longitude":110.2}},"users":{"u":"missing"}}"#,
+        // Invalid username
+        r#"{"locations":{"a":{"checkpoint":1,"latitude":-7.9,"longitude":110.2}},"users":{"bad/user":"a"}}"#,
+    ] {
+        assert!(
+            matches!(
+                LocationsConfig::parse_json(bad),
+                Err(Error::InvalidInput(_))
+            ),
+            "should reject: {bad}"
+        );
+    }
+
+    let no_default = LocationsConfig::parse_json(
+        r#"{"locations":{"a":{"checkpoint":1,"latitude":-7.9,"longitude":110.2}},"users":{"alice.mock":"a"}}"#,
+    )
+    .unwrap();
+    assert!(matches!(
+        no_default.resolve(&["unknown.mock".to_owned()]),
+        Err(Error::InvalidInput(_))
+    ));
+
+    for bad_user in ["", " ", "alice bob", "alice/bob", "alice?x=1", "alice#1"] {
+        assert!(matches!(
+            validate_username(bad_user),
+            Err(Error::InvalidInput(_))
+        ));
+    }
 }

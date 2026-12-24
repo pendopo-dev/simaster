@@ -1,9 +1,10 @@
-//! KKN logbook and checkpoint operations for the signed-in student.
+//! KKN logbook and checkpoint operations.
 //!
-//! The logbook lives on the SIMASTER web session (`web`); checkpoint check-in
-//! lives on the vNext gateway (`checkpoint`) and needs a UGM ID token. Both are
-//! `unverified`. Functions that change data in SIMASTER say so, and callers
-//! must get the student's approval first.
+//! The logbook lives on the SIMASTER web session (`web`) for the signed-in
+//! student; checkpoint status and check-in live on the vNext gateway
+//! (`checkpoint`), use one operator's UGM ID token, and accept target
+//! usernames. Both are `unverified`. Functions that change data in SIMASTER
+//! say so, and callers must get approval first.
 
 pub mod checkpoint;
 mod form;

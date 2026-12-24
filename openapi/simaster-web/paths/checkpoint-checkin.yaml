@@ -16,7 +16,7 @@ post:
     - name: username
       in: path
       required: true
-      description: The account the token was issued to.
+      description: Target UGM username to check in. The gateway accepts other usernames with a valid token.
       schema: { type: string }
     - name: checkpoint
       in: path

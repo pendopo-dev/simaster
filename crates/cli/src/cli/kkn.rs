@@ -1,7 +1,9 @@
 use std::{
     env,
     fmt::Write,
+    fs,
     io::{self, IsTerminal},
+    path::{Path, PathBuf},
 };
 
 use clap::{Args, Subcommand, ValueEnum};
@@ -13,7 +15,10 @@ use simaster::{
         self, Activity, ActivityInput, ActivityRef, ActivityTarget, Change, Coordinates, Draft,
         EntryInput, EntryRef, EntryTarget, Hours, HoursSummary, Logbook, Member, ProgramRef,
         Selection,
-        checkpoint::{ActiveSession, Checkpoint},
+        checkpoint::{
+            ActiveSession, CheckInEntry, CheckInOutcome, CheckInTarget, Checkpoint,
+            LocationsConfig, validate_username,
+        },
     },
 };
 
@@ -78,20 +83,53 @@ enum KknCommand {
         #[command(flatten)]
         write: WriteArgs,
     },
-    /// Show the checkpoint you are checked in to.
+    /// Show the checkpoint status for yourself or other students.
     #[command(after_help = READ_EXIT_CODES, after_long_help = format!("{OAUTH_HELP}\n\n{READ_EXIT_CODES}"))]
     Status {
+        /// Target UGM usernames. Omit to check the signed-in operator.
+        #[arg(value_name = "USER", conflicts_with = "locations")]
+        users: Vec<String>,
+        /// JSON file mapping KKN sites and target usernames.
+        #[arg(long, value_name = "FILE")]
+        locations: Option<PathBuf>,
         #[command(flatten)]
         login: LoginArgs,
     },
-    /// Check in to a KKN checkpoint.
+    /// Check in yourself or other students to a KKN checkpoint.
     #[command(after_help = WRITE_EXIT_CODES, after_long_help = format!("{OAUTH_HELP}\n\n{WRITE_EXIT_CODES}"))]
     CheckIn {
+        /// Target UGM usernames. Omit to check in the signed-in operator, or everyone in --locations.
+        #[arg(value_name = "USER")]
+        users: Vec<String>,
         /// The number in the checkpoint's QR code.
-        #[arg(long, value_name = "NUMBER")]
-        checkpoint: u64,
-        #[command(flatten)]
-        location: LocationArgs,
+        #[arg(
+            long,
+            value_name = "NUMBER",
+            required_unless_present = "locations",
+            conflicts_with = "locations"
+        )]
+        checkpoint: Option<u64>,
+        /// Latitude in decimal degrees. Sent exactly as given.
+        #[arg(
+            long,
+            allow_negative_numbers = true,
+            value_parser = latitude,
+            required_unless_present = "locations",
+            conflicts_with = "locations"
+        )]
+        latitude: Option<f64>,
+        /// Longitude in decimal degrees. Sent exactly as given.
+        #[arg(
+            long,
+            allow_negative_numbers = true,
+            value_parser = longitude,
+            required_unless_present = "locations",
+            conflicts_with = "locations"
+        )]
+        longitude: Option<f64>,
+        /// JSON file mapping KKN sites and target usernames.
+        #[arg(long, value_name = "FILE")]
+        locations: Option<PathBuf>,
         #[command(flatten)]
         login: LoginArgs,
         #[command(flatten)]
@@ -254,7 +292,7 @@ struct LocationArgs {
 
 #[derive(Debug, Args)]
 struct LoginArgs {
-    /// UGM username. Omit it to use the signed-in account.
+    /// Operator UGM username for OAuth sign-in. Omit it to use the signed-in account.
     #[arg(long)]
     username: Option<String>,
     /// Read the UGM password from stdin instead of prompting.
@@ -288,6 +326,7 @@ struct AttendedActivity {
 
 #[derive(Serialize)]
 struct CheckpointStatus {
+    username: String,
     checked_in: bool,
     session: Option<ActiveSession>,
 }
@@ -295,10 +334,7 @@ struct CheckpointStatus {
 #[derive(Serialize)]
 struct CheckInReport {
     dry_run: bool,
-    checkpoint: u64,
-    location: Coordinates,
-    already_checked_in: bool,
-    session: Option<ActiveSession>,
+    results: Vec<CheckInEntry>,
 }
 
 pub fn run(kkn: Kkn, json: bool) -> Result<(), Error> {
@@ -338,24 +374,32 @@ pub fn run(kkn: Kkn, json: bool) -> Result<(), Error> {
             location,
             write,
         } => run_attend(selection, location.into(), &write, json),
-        KknCommand::Status { login } => {
-            let client = oauth_client()?;
-            let session =
-                sign_in(&client, &login.username()?, login.password_stdin)?.active_session()?;
-            let status = CheckpointStatus {
-                checked_in: session.is_some(),
-                session,
-            };
-            print(&status, "vnext", json, |status| {
-                format_session(status.session.as_ref())
-            })
-        }
+        KknCommand::Status {
+            users,
+            locations,
+            login,
+        } => run_status(&users, locations.as_deref(), &login, json),
         KknCommand::CheckIn {
+            users,
             checkpoint,
-            location,
+            latitude,
+            longitude,
+            locations,
             login,
             write,
-        } => run_check_in(checkpoint, location.into(), &login, &write, json),
+        } => {
+            let single = match (checkpoint, latitude, longitude) {
+                (Some(checkpoint), Some(latitude), Some(longitude)) => Some((
+                    checkpoint,
+                    Coordinates {
+                        latitude,
+                        longitude,
+                    },
+                )),
+                _ => None,
+            };
+            run_check_in(&users, single, locations.as_deref(), &login, &write, json)
+        }
     }
 }
 
@@ -597,68 +641,168 @@ fn attended(activities: Vec<Activity>) -> Vec<AttendedActivity> {
         .collect()
 }
 
+fn run_status(
+    users: &[String],
+    locations_path: Option<&Path>,
+    login: &LoginArgs,
+    json: bool,
+) -> Result<(), Error> {
+    let explicit_targets = if let Some(path) = locations_path {
+        Some(load_locations(path)?.usernames()?)
+    } else if !users.is_empty() {
+        Some(dedup_usernames(users)?)
+    } else {
+        None
+    };
+    let client = oauth_client()?;
+    let operator = login.username()?;
+    let targets = explicit_targets.unwrap_or_else(|| vec![operator.clone()]);
+    let service = sign_in(&client, &operator, login.password_stdin)?;
+    let statuses = targets
+        .into_iter()
+        .map(|username| {
+            let session = service.active_session(&username)?;
+            Ok(CheckpointStatus {
+                username,
+                checked_in: session.is_some(),
+                session,
+            })
+        })
+        .collect::<Result<Vec<_>, simaster::Error>>()?;
+    print(&statuses, "vnext", json, |statuses| {
+        format_statuses(statuses)
+    })
+}
+
 fn run_check_in(
-    checkpoint: u64,
-    location: Coordinates,
+    users: &[String],
+    single: Option<(u64, Coordinates)>,
+    locations_path: Option<&Path>,
     login: &LoginArgs,
     write: &WriteArgs,
     json: bool,
 ) -> Result<(), Error> {
     write.check(json)?;
-    let mut report = CheckInReport {
-        dry_run: write.dry_run,
-        checkpoint,
-        location,
-        already_checked_in: false,
-        session: None,
+    let configured_targets = if let Some(path) = locations_path {
+        Some(load_locations(path)?.resolve(users)?)
+    } else if !users.is_empty() {
+        let (checkpoint, location) = single.ok_or_else(|| {
+            Error::Config("--checkpoint, --latitude, and --longitude are required".to_owned())
+        })?;
+        Some(
+            dedup_usernames(users)?
+                .into_iter()
+                .map(|username| CheckInTarget {
+                    username,
+                    site: None,
+                    checkpoint,
+                    location,
+                })
+                .collect(),
+        )
+    } else {
+        None
     };
+
     if write.dry_run {
-        return print_local(&report, json, |_| {
-            format!("Dry run: would check in to checkpoint {checkpoint} at {location}.\n")
-        });
+        let results = match configured_targets {
+            Some(targets) => targets
+                .into_iter()
+                .map(|target| CheckInEntry {
+                    username: Some(target.username),
+                    site: target.site,
+                    checkpoint: target.checkpoint,
+                    location: target.location,
+                    status: CheckInOutcome::DryRun,
+                    session: None,
+                })
+                .collect(),
+            None => {
+                let (checkpoint, location) = single.ok_or_else(|| {
+                    Error::Config(
+                        "--checkpoint, --latitude, and --longitude are required".to_owned(),
+                    )
+                })?;
+                vec![CheckInEntry {
+                    username: login.known_username()?,
+                    site: None,
+                    checkpoint,
+                    location,
+                    status: CheckInOutcome::DryRun,
+                    session: None,
+                }]
+            }
+        };
+        let report = CheckInReport {
+            dry_run: true,
+            results,
+        };
+        return print_local(&report, json, format_check_in);
     }
+
     let client = oauth_client()?;
-    let username = login.username()?;
-    write.confirm(&format!(
-        "Check in {username} to checkpoint {checkpoint} at {location}.\n"
-    ))?;
-    let service = sign_in(&client, &username, login.password_stdin)?;
-    report.session = service.active_session()?;
-    report.already_checked_in = report.session.is_some();
-    let mut warnings = Vec::new();
-    if !report.already_checked_in {
-        service.check_in(checkpoint, location)?;
-        // The check-in is already recorded, so a failed read back is not a failed command.
-        report.session = service.active_session().unwrap_or_default();
-        if report.session.is_none() {
-            warnings
-                .push("SIMASTER accepted the check-in but shows no active session yet".to_owned());
+    let operator = login.username()?;
+    let targets = match configured_targets {
+        Some(targets) => targets,
+        None => {
+            let (checkpoint, location) = single.ok_or_else(|| {
+                Error::Config("--checkpoint, --latitude, and --longitude are required".to_owned())
+            })?;
+            vec![CheckInTarget {
+                username: operator.clone(),
+                site: None,
+                checkpoint,
+                location,
+            }]
+        }
+    };
+
+    write.confirm(&format_check_in_confirmation(&operator, &targets))?;
+    let service = sign_in(&client, &operator, login.password_stdin)?;
+    let batch = service
+        .check_in_all(&targets)
+        .map_err(|err| Error::CheckIn {
+            source: err.source,
+            failed: err.failed,
+            checked_in: err.checked_in,
+            already_checked_in: err.already_checked_in,
+        })?;
+    let report = CheckInReport {
+        dry_run: false,
+        results: batch.results,
+    };
+    print_with_warnings(&report, "vnext", json, batch.warnings, format_check_in)
+}
+
+fn load_locations(path: &Path) -> Result<LocationsConfig, Error> {
+    let raw = fs::read_to_string(path)?;
+    Ok(LocationsConfig::parse_json(&raw)?)
+}
+
+fn dedup_usernames(users: &[String]) -> Result<Vec<String>, Error> {
+    let mut unique = Vec::with_capacity(users.len());
+    for (index, user) in users.iter().enumerate() {
+        validate_username(user)?;
+        if !users[..index].iter().any(|seen| seen == user) {
+            unique.push(user.clone());
         }
     }
-    print_with_warnings(&report, "vnext", json, warnings, |report| {
-        format!(
-            "{}{}",
-            if report.already_checked_in {
-                "Already checked in; nothing was sent.\n"
-            } else {
-                "Checked in.\n"
-            },
-            report
-                .session
-                .as_ref()
-                .map(|session| format_session(Some(session)))
-                .unwrap_or_default()
-        )
-    })
+    Ok(unique)
 }
 
 impl LoginArgs {
+    /// The named account or the signed-in one, without prompting.
+    fn known_username(&self) -> Result<Option<String>, Error> {
+        if let Some(username) = &self.username {
+            validate_username(username)?;
+            return Ok(Some(username.clone()));
+        }
+        Ok(Web::open()?.status()?)
+    }
+
     /// The named account, the signed-in one, or one typed at the prompt.
     fn username(&self) -> Result<String, Error> {
-        if let Some(username) = &self.username {
-            return Ok(username.clone());
-        }
-        if let Some(username) = Web::open()?.status()? {
+        if let Some(username) = self.known_username()? {
             return Ok(username);
         }
         if self.password_stdin || !io::stdin().is_terminal() {
@@ -666,7 +810,9 @@ impl LoginArgs {
                 "--username is required when no account is signed in".to_owned(),
             ));
         }
-        Ok(prompt("UGM username: ")?)
+        let username = prompt("UGM username: ")?;
+        validate_username(&username)?;
+        Ok(username)
     }
 }
 
@@ -701,7 +847,7 @@ fn sign_in(
         ));
     };
     let token = oauth::sign_in(client, username, &password)?;
-    Ok(Checkpoint::new(token, username)?)
+    Ok(Checkpoint::new(token)?)
 }
 
 impl From<LocationArgs> for Coordinates {
@@ -903,13 +1049,149 @@ fn format_attend(report: &AttendReport) -> String {
     out
 }
 
-fn format_session(session: Option<&ActiveSession>) -> String {
-    match session {
-        Some(session) => format!(
-            "Checkpoint: {}\nChecked in: {}\n",
-            session.location.as_deref().unwrap_or("-"),
-            session.checked_in_at.as_deref().unwrap_or("-")
-        ),
-        None => "Not checked in.\n".to_owned(),
+fn format_statuses(statuses: &[CheckpointStatus]) -> String {
+    let user_width = statuses
+        .iter()
+        .map(|item| item.username.len())
+        .max()
+        .unwrap_or(0)
+        .max("USERNAME".len());
+    let checkpoint_width = statuses
+        .iter()
+        .filter_map(|item| item.session.as_ref()?.location.as_deref())
+        .map(str::len)
+        .max()
+        .unwrap_or(1)
+        .max("CHECKPOINT".len());
+    let mut out = format!(
+        "{:<user_width$}  {:<14}  {:<checkpoint_width$}  CHECKED IN\n",
+        "USERNAME", "STATUS", "CHECKPOINT"
+    );
+    for item in statuses {
+        let state = if item.checked_in {
+            "checked in"
+        } else {
+            "not checked in"
+        };
+        let location = item
+            .session
+            .as_ref()
+            .and_then(|session| session.location.as_deref())
+            .unwrap_or("-");
+        let checked_in_at = item
+            .session
+            .as_ref()
+            .and_then(|session| session.checked_in_at.as_deref())
+            .unwrap_or("-");
+        let _ = writeln!(
+            out,
+            "{:<user_width$}  {:<14}  {:<checkpoint_width$}  {checked_in_at}",
+            item.username, state, location
+        );
     }
+    out
+}
+
+fn format_check_in_confirmation(operator: &str, targets: &[CheckInTarget]) -> String {
+    if let [target] = targets {
+        let site = target
+            .site
+            .as_deref()
+            .map(|name| format!(" ({name})"))
+            .unwrap_or_default();
+        return if target.username == operator {
+            format!(
+                "Check in {}{site} to checkpoint {} at {}.\n",
+                target.username, target.checkpoint, target.location
+            )
+        } else {
+            format!(
+                "Check in {}{site} to checkpoint {} at {} (signed in as {operator}).\n",
+                target.username, target.checkpoint, target.location
+            )
+        };
+    }
+    let user_width = targets
+        .iter()
+        .map(|target| target.username.len())
+        .max()
+        .unwrap_or(0);
+    let mut out = format!(
+        "Check in {} accounts (signed in as {operator}):\n",
+        targets.len()
+    );
+    for target in targets {
+        let site = target
+            .site
+            .as_deref()
+            .map(|name| format!("  {name}"))
+            .unwrap_or_default();
+        let _ = writeln!(
+            out,
+            "  {:<user_width$}{site}  checkpoint {} at {}",
+            target.username, target.checkpoint, target.location
+        );
+    }
+    out
+}
+
+fn format_check_in(report: &CheckInReport) -> String {
+    if report.dry_run {
+        if let [entry] = report.results.as_slice() {
+            let who = match (&entry.username, &entry.site) {
+                (Some(user), Some(site)) => format!(" {user} ({site})"),
+                (Some(user), None) => format!(" {user}"),
+                (None, _) => String::new(),
+            };
+            return format!(
+                "Dry run: would check in{who} to checkpoint {} at {}.\n",
+                entry.checkpoint, entry.location
+            );
+        }
+        let user_width = report
+            .results
+            .iter()
+            .filter_map(|entry| entry.username.as_deref())
+            .map(str::len)
+            .max()
+            .unwrap_or(0);
+        let mut out = format!(
+            "Dry run: would check in {} accounts:\n",
+            report.results.len()
+        );
+        for entry in &report.results {
+            let user = entry.username.as_deref().unwrap_or("-");
+            let site = entry
+                .site
+                .as_deref()
+                .map(|name| format!("  {name}"))
+                .unwrap_or_default();
+            let _ = writeln!(
+                out,
+                "  {user:<user_width$}{site}  checkpoint {} at {}",
+                entry.checkpoint, entry.location
+            );
+        }
+        return out;
+    }
+
+    let mut out = String::new();
+    for entry in &report.results {
+        let user = entry.username.as_deref().unwrap_or("-");
+        let label = match entry.status {
+            CheckInOutcome::CheckedIn => "Checked in",
+            CheckInOutcome::AlreadyCheckedIn => "Already checked in",
+            CheckInOutcome::DryRun => "Dry run",
+        };
+        let detail = match &entry.session {
+            Some(session) => format!(
+                " ({} at {})",
+                session.location.as_deref().unwrap_or("-"),
+                session.checked_in_at.as_deref().unwrap_or("-")
+            ),
+            None => format!(" (checkpoint {})", entry.checkpoint),
+        };
+        let _ = writeln!(out, "{label}: {user}{detail}");
+    }
+    out
 }

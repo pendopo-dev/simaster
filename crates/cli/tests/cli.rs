@@ -343,7 +343,92 @@ fn kkn_rejects_malformed_refs_and_coordinates() {
             "--longitude",
             "110.2",
         ][..],
+        &["kkn", "check-in"][..],
+        &[
+            "kkn",
+            "check-in",
+            "--checkpoint",
+            "123",
+            "--latitude",
+            "-7.9",
+            "--longitude",
+            "110.2",
+            "--locations",
+            "group.json",
+        ][..],
+        &["kkn", "status", "alice.mock", "--locations", "group.json"][..],
     ] {
         simaster().args(args).assert().code(2);
     }
+}
+
+#[test]
+fn kkn_check_in_dry_run_supports_multiple_users_and_locations_file() {
+    let (code, value) = run_kkn_write(
+        &[
+            "kkn",
+            "check-in",
+            "alice.mock",
+            "bob.mock",
+            "alice.mock",
+            "--checkpoint",
+            "123",
+            "--latitude",
+            "-7.9",
+            "--longitude",
+            "110.2",
+        ],
+        &["--dry-run"],
+    );
+    assert_eq!(code, Some(0), "{value}");
+    assert_eq!(value["data"]["dry_run"], true);
+    assert_eq!(value["data"]["results"].as_array().unwrap().len(), 2);
+    assert_eq!(value["data"]["results"][0]["username"], "alice.mock");
+    assert_eq!(value["data"]["results"][0]["status"], "dry_run");
+    assert_eq!(value["data"]["results"][1]["username"], "bob.mock");
+
+    let dir = tempfile::tempdir().unwrap();
+    let locations_file = dir.path().join("group.json");
+    std::fs::write(
+        &locations_file,
+        r#"{
+            "locations": {
+                "desa_a": { "checkpoint": 111, "latitude": -7.93, "longitude": 110.27 },
+                "desa_b": { "checkpoint": 222, "latitude": -7.95, "longitude": 110.30 }
+            },
+            "users": {
+                "alice.mock": "desa_a",
+                "charlie.mock": "desa_b"
+            }
+        }"#,
+    )
+    .unwrap();
+    let locations_path = locations_file.to_str().unwrap();
+
+    let (code, value) = run_kkn_write(
+        &["kkn", "check-in", "--locations", locations_path],
+        &["--dry-run"],
+    );
+    assert_eq!(code, Some(0), "{value}");
+    assert_eq!(value["data"]["results"].as_array().unwrap().len(), 2);
+    assert_eq!(value["data"]["results"][0]["username"], "alice.mock");
+    assert_eq!(value["data"]["results"][0]["site"], "desa_a");
+    assert_eq!(value["data"]["results"][0]["checkpoint"], 111);
+    assert_eq!(value["data"]["results"][1]["username"], "charlie.mock");
+    assert_eq!(value["data"]["results"][1]["site"], "desa_b");
+    assert_eq!(value["data"]["results"][1]["checkpoint"], 222);
+
+    // Selecting an unmapped user with no default_location must fail before touching SIMASTER.
+    let (code, value) = run_kkn_write(
+        &[
+            "kkn",
+            "check-in",
+            "unmapped.mock",
+            "--locations",
+            locations_path,
+        ],
+        &["--dry-run"],
+    );
+    assert_eq!(code, Some(1), "{value}");
+    assert_eq!(value["error"]["code"], "INVALID_INPUT");
 }

@@ -86,13 +86,52 @@ Pass your real location. simaster sends it exactly as you give it.
 ## Check in to a checkpoint
 
 ```bash title="Terminal"
+# Yourself
 simaster kkn status
 simaster kkn check-in --checkpoint 12345 --latitude -7.93 --longitude 110.27 --allow-write
+
+# One or more groupmates at the same checkpoint
+simaster kkn status alice.ugm bob.ugm
+simaster kkn check-in alice.ugm bob.ugm \
+  --checkpoint 12345 --latitude -7.93 --longitude 110.27 --allow-write
 ```
 
-`--checkpoint` is the number in the QR code at your KKN site. If you are already checked in, nothing is sent.
+`--checkpoint` is the number in the QR code at your KKN site. Students who are already checked in are skipped.
 
-These two commands use a different SIMASTER service that needs a UGM ID client. simaster doesn't include one. Set your own in the environment:
+### Multiple sites (`--locations`)
+
+If your KKN group is split across sites, list them in a JSON file and pass `--locations`:
+
+```json title="group.json"
+{
+  "locations": {
+    "desa_a": { "checkpoint": 11111, "latitude": -7.93, "longitude": 110.27 },
+    "desa_b": { "checkpoint": 22222, "latitude": -7.95, "longitude": 110.3 }
+  },
+  "users": {
+    "alice.ugm": "desa_a",
+    "bob.ugm": "desa_a",
+    "charlie.ugm": "desa_b"
+  },
+  "default_location": "desa_a"
+}
+```
+
+```bash title="Terminal"
+simaster kkn status --locations group.json
+simaster kkn check-in --locations group.json --allow-write
+simaster kkn check-in alice.ugm charlie.ugm --locations group.json --allow-write
+```
+
+If you pass usernames with `--locations`, only those accounts are checked in. Anyone missing from `users` falls back to `default_location` when set, or fails before contacting SIMASTER.
+
+If SIMASTER does not recognize one username or checkpoint, simaster still checks in the rest of the group and then exits with an error listing who succeeded and who failed.
+
+Only check in people who have given you their consent. Before sending, simaster shows every target username, checkpoint, and coordinate for confirmation unless you pass `--yes`.
+
+### OAuth credentials
+
+`kkn status` and `kkn check-in` use a different SIMASTER service that needs a UGM ID client. simaster doesn't include one. Set your own in the environment:
 
 ```bash title="Terminal"
 export SIMASTER_CLIENT_ID=...
@@ -100,8 +139,8 @@ export SIMASTER_CLIENT_SECRET=...
 export SIMASTER_REDIRECT_URI=...
 ```
 
-simaster asks for your UGM password each time, approves that client's access to your account, and forgets the password and token when it exits. The client asks for broad access, including changes to your account data. Only use a client you trust.
+Only the operator signs in (with `--username` or your signed-in web account). simaster asks for your UGM password each time, approves that client's access to your account, and forgets the password and token when it exits. The client asks for broad access, including changes to your account data. Only use a client you trust.
 
 ## What it doesn't do
 
-simaster acts only for the account that signs in. It can't check in or record attendance for other people, solve a CAPTCHA, or make up a location.
+Logbook commands (`logbook`, `hours`, `members`, `report`, `entry`, `activity`, `attend`) act only for the signed-in account. simaster doesn't solve CAPTCHAs or make up locations.
