@@ -1,0 +1,18 @@
+get:
+  operationId: kknIndex
+  tags: [kkn]
+  summary: KKN landing page.
+  description: |
+    Links to the logbook through an anchor labelled `Pelaksanaan Program`.
+  x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/kkn.py, read 2026-12-24 (issue #87)"
+  x-status: unverified
+  x-live-tested: false
+  responses:
+    "200":
+      description: HTML page.
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

@@ -39,7 +39,7 @@ We will not pursue legal action or report a researcher for accidental, good-fait
 
 ## Upstream risk
 
-SIMASTER web behavior is `unverified` and `live-tested: no` until an authorized test is recorded. Contract tests use sanitized fixtures and local mock servers and never contact production; a scheduled canary may detect drift with a maintainer's own account and fails with `UPSTREAM_CHANGED`. The CLI is read-only; future writes require `--allow-write`, `--dry-run`, and confirmation unless `--yes` is given. Do not bypass CAPTCHA, MFA, rate limits, or authorization.
+SIMASTER web behavior is `unverified` and `live-tested: no` until an authorized test is recorded. Contract tests use sanitized fixtures and local mock servers and never contact production; a scheduled canary may detect drift with a maintainer's own account and fails with `UPSTREAM_CHANGED`. The CLI is read-only by default. Every write command refuses to run without `--allow-write`, offers `--dry-run`, and asks for confirmation unless `--yes` is given. Do not bypass CAPTCHA, MFA, rate limits, or authorization.
 
 ## Disclosure timeline
 

@@ -16,6 +16,7 @@ simaster exits with `0` when a command succeeds. It never exits with `0` after a
 |       `4` | Network failure or rate limit                                             |
 |       `5` | SIMASTER returned something simaster doesn't recognize                    |
 |       `6` | SIMASTER refused the request                                              |
+|       `7` | The command changes data and `--allow-write` is missing                   |
 
 ## Error codes
 
@@ -31,6 +32,10 @@ Errors are printed to stderr with a code you can match on. With `--json`, the er
 | `UPSTREAM_CHANGED`  | A SIMASTER page changed and simaster can't read it.                                              |         5 |
 | `NOT_FOUND`         | The thing you asked for doesn't exist for your account, like an unknown semester or course code. |         1 |
 | `PERMISSION_DENIED` | SIMASTER refused the request.                                                                    |         6 |
+| `REJECTED`          | SIMASTER did not accept a change. The message has its reason.                                    |         6 |
+| `WRITE_NOT_ALLOWED` | The command changes data in SIMASTER. Pass `--allow-write`.                                      |         7 |
+| `INVALID_INPUT`     | The change isn't possible, like attendance for an activity that hasn't started.                  |         1 |
+| `CANCELLED`         | You answered no to the confirmation. Nothing was sent.                                           |         1 |
 | `NOT_IMPLEMENTED`   | The command exists but doesn't work yet.                                                         |         1 |
 | `CONFIG`            | Missing or invalid configuration.                                                                |         1 |
 | `IO`                | A local file or stdout write failed.                                                             |         1 |

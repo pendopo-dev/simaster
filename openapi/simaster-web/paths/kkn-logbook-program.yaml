@@ -1,0 +1,25 @@
+get:
+  operationId: kknLogbookProgram
+  tags: [kkn]
+  summary: Logbook program list page.
+  description: |
+    Sets the `simasterUGM_cookie` CSRF cookie. An inline script holds the
+    address of the program list data.
+  x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/kkn.py, read 2026-12-24 (issue #87)"
+  x-status: unverified
+  x-live-tested: false
+  parameters:
+    - name: token
+      in: path
+      required: true
+      description: Opaque id from the link on the previous page. It can span several path segments. Never record it.
+      schema: { type: string }
+  responses:
+    "200":
+      description: HTML page.
+      content:
+        text/html:
+          schema:
+            $ref: "../components/schemas/HtmlBody.yaml"
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

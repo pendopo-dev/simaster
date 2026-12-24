@@ -19,6 +19,7 @@ fn help_lists_top_level_commands() {
         .stdout(predicate::str::contains("attendance"))
         .stdout(predicate::str::contains("transcript"))
         .stdout(predicate::str::contains("exams"))
+        .stdout(predicate::str::contains("kkn"))
         .stdout(predicate::str::contains("doctor"))
         .stdout(predicate::str::contains("completions"));
 }
@@ -36,6 +37,11 @@ fn read_commands_help_document_exit_codes() {
         &["attendance", "show", "--help"][..],
         &["transcript", "show", "--help"][..],
         &["exams", "list", "--help"][..],
+        &["kkn", "logbook", "--help"][..],
+        &["kkn", "hours", "--help"][..],
+        &["kkn", "members", "--help"][..],
+        &["kkn", "report", "--help"][..],
+        &["kkn", "status", "--help"][..],
     ] {
         simaster()
             .args(args)
@@ -191,4 +197,137 @@ fn auth_login_password_stdin_requires_username_off_tty() {
         .code(1)
         .stdout(predicate::str::is_empty())
         .stderr(predicate::str::contains("--username is required"));
+}
+
+const KKN_WRITES: [&[&str]; 6] = [
+    &[
+        "kkn",
+        "entry",
+        "add",
+        "1",
+        "--title",
+        "T",
+        "--date",
+        "2026-07-02",
+        "--latitude",
+        "-7.9",
+        "--longitude",
+        "110.2",
+    ],
+    &["kkn", "entry", "edit", "1.2", "--title", "T"],
+    &[
+        "kkn",
+        "activity",
+        "add",
+        "1.2",
+        "--title",
+        "T",
+        "--starts-at",
+        "2026-07-02T09:00",
+        "--duration",
+        "60",
+        "--description",
+        "D",
+        "--result",
+        "R",
+    ],
+    &["kkn", "activity", "edit", "1.2.3", "--result", "R"],
+    &[
+        "kkn",
+        "attend",
+        "1.2.3",
+        "a1.1",
+        "--latitude",
+        "-7.9",
+        "--longitude",
+        "110.2",
+    ],
+    &[
+        "kkn",
+        "check-in",
+        "--checkpoint",
+        "123",
+        "--latitude",
+        "-7.9",
+        "--longitude",
+        "110.2",
+    ],
+];
+
+/// Signed out, so any attempt to reach SIMASTER would fail with `AUTH_REQUIRED` or `CONFIG`.
+fn run_kkn_write(args: &[&str], flags: &[&str]) -> (Option<i32>, serde_json::Value) {
+    let config_home = tempfile::tempdir().expect("tempdir should be created");
+    let output = simaster()
+        .args(args)
+        .args(flags)
+        .arg("--json")
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .env_remove("SIMASTER_CLIENT_ID")
+        .output()
+        .expect("command should run");
+    let document = if output.status.success() {
+        &output.stdout
+    } else {
+        &output.stderr
+    };
+    (
+        output.status.code(),
+        serde_json::from_slice(document).expect("output must be valid JSON"),
+    )
+}
+
+#[test]
+fn kkn_writes_are_refused_without_allow_write_or_confirmation() {
+    for args in KKN_WRITES {
+        let (code, value) = run_kkn_write(args, &["--yes"]);
+        assert_eq!(code, Some(7), "{args:?}");
+        assert_eq!(value["error"]["code"], "WRITE_NOT_ALLOWED");
+
+        let (code, value) = run_kkn_write(args, &["--allow-write"]);
+        assert_eq!(code, Some(1), "{args:?}");
+        assert!(
+            value["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("--yes")
+        );
+    }
+}
+
+#[test]
+fn kkn_dry_run_reports_the_change_without_a_session() {
+    for args in KKN_WRITES {
+        let (code, value) = run_kkn_write(args, &["--dry-run"]);
+        assert_eq!(code, Some(0), "{args:?}: {value}");
+        assert_eq!(value["data"]["dry_run"], true);
+        assert_eq!(value["meta"]["source"], "local");
+    }
+}
+
+#[test]
+fn kkn_rejects_malformed_refs_and_coordinates() {
+    for args in [
+        &["kkn", "members", "0"][..],
+        &["kkn", "entry", "edit", "1.2"][..],
+        &["kkn", "activity", "edit", "a1.2", "--title", "T"][..],
+        &[
+            "kkn",
+            "attend",
+            "--latitude",
+            "-7.9",
+            "--longitude",
+            "110.2",
+        ][..],
+        &[
+            "kkn",
+            "attend",
+            "--due",
+            "--latitude",
+            "-97",
+            "--longitude",
+            "110.2",
+        ][..],
+    ] {
+        simaster().args(args).assert().code(2);
+    }
 }

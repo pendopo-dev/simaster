@@ -34,4 +34,8 @@ echo "$out" | jq -r '.data[] | select(.percentage < 75) | "\(.course_name): \(.p
 
 simaster never prints passwords, cookies, or tokens. Don't pass your password on the command line, where other users can see it. Use `--password-stdin` instead.
 
-simaster is read-only. It can't change anything in SIMASTER.
+## Changing data
+
+Only the [`kkn`](./kkn.mdx) commands can change anything in SIMASTER. They refuse to run without `--allow-write`, and a script also has to pass `--yes`. Try `--dry-run` first.
+
+Don't retry a failed write blindly. After `NETWORK` or `UPSTREAM_CHANGED`, read `simaster kkn logbook` to see whether the change was saved.

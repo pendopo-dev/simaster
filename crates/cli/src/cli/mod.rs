@@ -6,7 +6,10 @@ pub mod academic;
 pub mod auth;
 pub mod completions;
 pub mod doctor;
+pub mod kkn;
 pub mod profile;
+mod report;
+mod write;
 
 pub const READ_EXIT_CODES: &str = "Exit codes: 1 local IO, not found, or not implemented, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.";
 
@@ -49,6 +52,8 @@ pub enum Command {
     Transcript(academic::Transcript),
     /// View your exam schedule.
     Exams(academic::Exams),
+    /// Manage your KKN logbook and attendance.
+    Kkn(kkn::Kkn),
     /// Run offline diagnostics.
     Doctor(doctor::Doctor),
     /// Generate shell completions.
@@ -65,6 +70,7 @@ pub fn run(cli: Cli) -> Result<(), Error> {
         Command::Attendance(attendance) => academic::run_attendance(&attendance, cli.json),
         Command::Transcript(transcript) => academic::run_transcript(&transcript, cli.json),
         Command::Exams(exams) => academic::run_exams(&exams, cli.json),
+        Command::Kkn(kkn) => kkn::run(kkn, cli.json),
         Command::Doctor(_) => doctor::run(cli.json),
         Command::Completions(completions) => completions::run(&completions),
     }

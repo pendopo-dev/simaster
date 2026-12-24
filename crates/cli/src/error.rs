@@ -8,6 +8,12 @@ pub enum Error {
     #[error("configuration error: {0}")]
     Config(String),
 
+    #[error("this command changes data in SIMASTER; pass --allow-write to run it")]
+    WriteNotAllowed,
+
+    #[error("cancelled; nothing was sent")]
+    Cancelled,
+
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
@@ -20,6 +26,8 @@ impl Error {
         match self {
             Self::Core(err) => err.code(),
             Self::Config(_) => "CONFIG",
+            Self::WriteNotAllowed => "WRITE_NOT_ALLOWED",
+            Self::Cancelled => "CANCELLED",
             Self::Io(_) => "IO",
             Self::Json(_) => "INTERNAL",
         }
@@ -59,7 +67,10 @@ impl Error {
                 ExitCode::from(4)
             }
             Self::Core(simaster::Error::Upstream(_)) => ExitCode::from(5),
-            Self::Core(simaster::Error::PermissionDenied) => ExitCode::from(6),
+            Self::Core(simaster::Error::PermissionDenied | simaster::Error::Rejected(_)) => {
+                ExitCode::from(6)
+            }
+            Self::WriteNotAllowed => ExitCode::from(7),
             _ => ExitCode::FAILURE,
         }
     }

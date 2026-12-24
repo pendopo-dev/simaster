@@ -3,6 +3,7 @@
 
 pub mod api;
 pub mod auth;
+pub mod kkn;
 pub mod profile;
 
 use std::path::PathBuf;
@@ -31,6 +32,10 @@ pub enum Error {
     NotImplemented(&'static str),
     #[error("{0}")]
     NotFound(String),
+    #[error("{0}")]
+    InvalidInput(String),
+    #[error("SIMASTER rejected the change: {0}")]
+    Rejected(String),
     #[error("request failed")]
     Network,
     #[error("the upstream service asked the client to slow down")]
@@ -51,6 +56,8 @@ impl Error {
             Self::PermissionDenied => "PERMISSION_DENIED",
             Self::NotImplemented(_) => "NOT_IMPLEMENTED",
             Self::NotFound(_) => "NOT_FOUND",
+            Self::InvalidInput(_) => "INVALID_INPUT",
+            Self::Rejected(_) => "REJECTED",
             Self::Network => "NETWORK",
             Self::RateLimited => "RATE_LIMITED",
             Self::Upstream(_) => "UPSTREAM_CHANGED",

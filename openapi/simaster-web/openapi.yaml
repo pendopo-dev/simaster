@@ -36,8 +36,8 @@ info:
       5. `POST /ugmfw/signin_simaster/captchasound_verification` — `302` to
          `/beranda/beranda/` on success.
 
-    - Write operations are out of scope for this surface (milestone M5 governs
-      any future writes).
+    - Operations that change data say so in their description. The CLI gates
+      them behind `--allow-write`.
 servers:
   - url: https://simaster.ugm.ac.id
 tags:
@@ -47,6 +47,8 @@ tags:
     description: Dashboard HTML partials.
   - name: akademik
     description: Student academic data pages (HTML).
+  - name: kkn
+    description: KKN logbook pages and forms, and checkpoint check-in.
 security:
   - sessionCookie: []
 paths:
@@ -118,10 +120,26 @@ paths:
     $ref: "./paths/mhs-jadwal-ujian-content.yaml"
   /akademik/mhs_transkrip_sementara/view:
     $ref: "./paths/mhs-transkrip-sementara-view.yaml"
+  /kkn/kkn:
+    $ref: "./paths/kkn-index.yaml"
+  /kkn/kkn/logbook_program/{token}:
+    $ref: "./paths/kkn-logbook-program.yaml"
+  /kkn/kkn/logbook_program_data/{token}:
+    $ref: "./paths/kkn-logbook-program-data.yaml"
+  /kkn/kkn/logbook_program_rpp/{token}:
+    $ref: "./paths/kkn-logbook-program-rpp.yaml"
+  /kkn/kkn/logbook_kegiatan_presensi:
+    $ref: "./paths/kkn-logbook-kegiatan-presensi.yaml"
+  /vnext/v1/checkpoint/get_active_session/{username}:
+    $ref: "./paths/checkpoint-active-session.yaml"
+  /vnext/v1/checkpoint/checkin/{username}/{checkpoint}:
+    $ref: "./paths/checkpoint-checkin.yaml"
 components:
   securitySchemes:
     sessionCookie:
       $ref: "./components/securitySchemes.yaml#/sessionCookie"
+    ugmIdToken:
+      $ref: "./components/securitySchemes.yaml#/ugmIdToken"
   schemas:
     HtmlBody:
       $ref: "./components/schemas/HtmlBody.yaml"

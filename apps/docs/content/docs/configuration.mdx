@@ -7,10 +7,13 @@ simaster works without configuration. Command-line options take priority over en
 
 ## Environment variables
 
-| Variable   | Description                                                 |
-| ---------- | ----------------------------------------------------------- |
-| `NO_COLOR` | Turn off color in table output.                             |
-| `RUST_LOG` | Log filter for stderr, like `debug`. Overrides `--verbose`. |
+| Variable                 | Description                                                 |
+| ------------------------ | ----------------------------------------------------------- |
+| `NO_COLOR`               | Turn off color in table output.                             |
+| `RUST_LOG`               | Log filter for stderr, like `debug`. Overrides `--verbose`. |
+| `SIMASTER_CLIENT_ID`     | Your UGM ID client ID, for `kkn status` and `kkn check-in`. |
+| `SIMASTER_CLIENT_SECRET` | The secret for that client.                                 |
+| `SIMASTER_REDIRECT_URI`  | The redirect URI registered for that client.                |
 
 Without `RUST_LOG` or `--verbose`, simaster logs warnings only.
 

@@ -94,7 +94,7 @@ fn web_login(username: Option<&str>, password_stdin: bool, json: bool) -> Result
     print_status(Some(&username), "web", json)
 }
 
-fn read_password_stdin() -> Result<String, Error> {
+pub(super) fn read_password_stdin() -> Result<String, Error> {
     let mut line = String::new();
     io::stdin().read_line(&mut line)?;
     let password = line.trim_end_matches(['\r', '\n']).to_owned();
@@ -106,7 +106,7 @@ fn read_password_stdin() -> Result<String, Error> {
     Ok(password)
 }
 
-fn prompt(label: &str) -> io::Result<String> {
+pub(super) fn prompt(label: &str) -> io::Result<String> {
     eprint!("{label}");
     io::stderr().flush()?;
     let mut line = String::new();

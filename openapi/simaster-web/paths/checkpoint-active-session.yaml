@@ -1,0 +1,32 @@
+get:
+  operationId: checkpointActiveSession
+  tags: [kkn]
+  summary: Current checkpoint session.
+  description: |
+    `check_point_log_id` is missing or null when the student is not checked in.
+  servers:
+    - url: https://api.simaster.ugm.ac.id
+  security:
+    - ugmIdToken: []
+  x-provenance: "prior-art: Andhiki/sedang-kkn src/utils/attendance.py, read 2026-12-24 (issue #87)"
+  x-status: unverified
+  x-live-tested: false
+  parameters:
+    - name: username
+      in: path
+      required: true
+      description: The account the token was issued to.
+      schema: { type: string }
+  responses:
+    "200":
+      description: Current session.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              check_point_log_id: {}
+              check_point_nama: { type: string }
+              check_point_log_check_in: { type: string }
+    default:
+      $ref: "../components/responses/UnexpectedError.yaml"

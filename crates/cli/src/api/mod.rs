@@ -5,14 +5,14 @@
 //! `unverified`). Semester-scoped reads take an optional semester label;
 //! `None` means the current semester.
 
-mod web;
+pub(crate) mod web;
 
 use jiff::{Timestamp, civil::Weekday, tz::Offset};
 use serde::{Deserialize, Serialize};
 
 use crate::{Error, auth::web::Web};
 
-const WIB: Offset = Offset::constant(7);
+pub(crate) const WIB: Offset = Offset::constant(7);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScheduleEntry {

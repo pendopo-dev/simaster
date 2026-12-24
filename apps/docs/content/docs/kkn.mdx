@@ -1,0 +1,105 @@
+---
+title: KKN
+description: Read and update your KKN logbook, record attendance, and check in.
+---
+
+`simaster kkn` works with your own KKN-PPM logbook. [Sign in](./authentication.mdx) first.
+
+<Callout title="Good to know">
+  These commands are based on a community KKN tool and have not been tested
+  against live SIMASTER yet. Use `--dry-run`, and check the result on the
+  SIMASTER website.
+</Callout>
+
+## Read your logbook
+
+```bash title="Terminal"
+simaster kkn logbook
+simaster kkn hours
+```
+
+`logbook` prints a ref in front of every program, entry, and activity. Other commands take these refs:
+
+| Ref     | Means                                                       |
+| ------- | ----------------------------------------------------------- |
+| `1`     | Your first program                                          |
+| `1.2`   | The second entry of that program                            |
+| `1.2.3` | The third activity of that entry                            |
+| `a1.2`  | The second activity of the first entry you assist (_bantu_) |
+
+Refs are positions. They can change when you add or remove something, so run `logbook` again before a write.
+
+## Make a report
+
+```bash title="Terminal"
+simaster kkn report --format html > kkn.html
+simaster kkn report --format ics > kkn.ics
+```
+
+The HTML page lists every activity. To get a PDF, open it in a browser and print it. The calendar file has only activities with recorded attendance.
+
+## Change your logbook
+
+Every command below changes data in SIMASTER, so it needs `--allow-write`.
+
+| Option          | Description                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| `--allow-write` | Allow the change. Without it, the command stops with exit code `7`.                         |
+| `--dry-run`     | Print what you asked for without contacting SIMASTER. It doesn't check that the ref exists. |
+| `--yes`         | Skip the confirmation. Required with `--json` or without a terminal.                        |
+
+### Entries
+
+```bash title="Terminal"
+simaster kkn members 1
+simaster kkn entry add 1 --title "Survei lapangan" --date 2026-07-02 \
+  --latitude -7.93 --longitude 110.27 --member 26/000001/PA/00001 --allow-write
+simaster kkn entry edit 1.2 --title "Survei ulang" --allow-write
+```
+
+`members` lists the groupmates you can pass to `--member`. Repeat `--member` to add more than one. On `edit`, it replaces the current list.
+
+### Activities
+
+```bash title="Terminal"
+simaster kkn activity add 1.2 --title "Wawancara warga" \
+  --starts-at 2026-07-02T09:00 --duration 90 --participants 20 \
+  --description "Wawancara dengan warga" --result "Data terkumpul" --allow-write
+simaster kkn activity edit 1.2.3 --result "20 warga diwawancarai" --allow-write
+```
+
+Fields you leave out of `edit` keep their value. simaster works out the participant-hours value (JOK) for you. If an activity has more than one funding source, change its budget on the SIMASTER website.
+
+### Attendance
+
+```bash title="Terminal"
+simaster kkn attend 1.2.3 a1.2 --latitude -7.93 --longitude 110.27 --allow-write
+simaster kkn attend --today --latitude -7.93 --longitude 110.27 --allow-write
+```
+
+Instead of refs, `--today` picks every activity without attendance that has started today, and `--due` picks every one that has started. Activities that are already recorded are skipped, so it's safe to run again after a failure.
+
+Pass your real location. simaster sends it exactly as you give it.
+
+## Check in to a checkpoint
+
+```bash title="Terminal"
+simaster kkn status
+simaster kkn check-in --checkpoint 12345 --latitude -7.93 --longitude 110.27 --allow-write
+```
+
+`--checkpoint` is the number in the QR code at your KKN site. If you are already checked in, nothing is sent.
+
+These two commands use a different SIMASTER service that needs a UGM ID client. simaster doesn't include one. Set your own in the environment:
+
+```bash title="Terminal"
+export SIMASTER_CLIENT_ID=...
+export SIMASTER_CLIENT_SECRET=...
+export SIMASTER_REDIRECT_URI=...
+```
+
+simaster asks for your UGM password each time, approves that client's access to your account, and forgets the password and token when it exits. The client asks for broad access, including changes to your account data. Only use a client you trust.
+
+## What it doesn't do
+
+simaster acts only for the account that signs in. It can't check in or record attendance for other people, solve a CAPTCHA, or make up a location.
