@@ -6,7 +6,7 @@ use serde::Serialize;
 use simaster::auth::web::Web;
 
 use crate::error::Error;
-use crate::output;
+use crate::output::{self, Format};
 
 /// Offline environment diagnostics.
 #[derive(Debug, Args)]
@@ -47,8 +47,8 @@ struct Meta {
     generated_at_unix: u64,
 }
 
-/// Run offline diagnostics and print either human-readable text or JSON.
-pub fn run(json: bool) -> Result<(), Error> {
+/// Run offline diagnostics and print either human-readable text or JSON/JSONL.
+pub fn run(format: Format) -> Result<(), Error> {
     let config_dir = simaster::config_dir().map(|path| path.display().to_string());
     let config_dir_display = config_dir.as_deref().unwrap_or("unavailable");
     let (auth, auth_check) = check_local_auth();
@@ -67,7 +67,7 @@ pub fn run(json: bool) -> Result<(), Error> {
         },
     ];
 
-    if json {
+    if format.is_machine() {
         let envelope = Envelope {
             schema_version: 1,
             data: DoctorData {
@@ -85,7 +85,7 @@ pub fn run(json: bool) -> Result<(), Error> {
             },
         };
 
-        return output::print_json(&envelope);
+        return output::print_machine(&envelope, format);
     }
 
     let mut out = std::io::stdout().lock();

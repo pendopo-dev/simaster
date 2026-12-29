@@ -8,7 +8,7 @@ use simaster::{
 };
 
 use crate::{
-    cli::{READ_EXIT_CODES, WRITE_EXIT_CODES, write::WriteArgs},
+    cli::{Context, READ_EXIT_CODES, WRITE_EXIT_CODES, write::WriteArgs},
     error::Error,
     output,
 };
@@ -74,24 +74,27 @@ struct FilledEvaluation {
     questions: usize,
 }
 
-pub fn run(edom: Edom, json: bool) -> Result<(), Error> {
+pub fn run(edom: Edom, ctx: Context) -> Result<(), Error> {
     match edom.command {
         EdomCommand::List => {
             let evaluations = edom::evaluations(&mut Web::open()?)?;
-            output::print(&evaluations, "web", json, |evaluations| {
-                format_evaluations(evaluations)
-            })
+            output::print_list(&evaluations, "web", ctx.format, format_evaluations)
         }
         EdomCommand::Fill {
             refs,
             rating,
             write,
-        } => run_fill(&refs, rating, &write, json),
+        } => run_fill(&refs, rating, &write, ctx),
     }
 }
 
-fn run_fill(refs: &[usize], rating: RatingArg, write: &WriteArgs, json: bool) -> Result<(), Error> {
-    write.check(json)?;
+fn run_fill(
+    refs: &[usize],
+    rating: RatingArg,
+    write: &WriteArgs,
+    ctx: Context,
+) -> Result<(), Error> {
+    write.check(ctx)?;
     let mut web = Web::open()?;
     let evaluations = select(edom::evaluations(&mut web)?, refs)?;
     let label = Rating::from(rating).label();
@@ -100,7 +103,7 @@ fn run_fill(refs: &[usize], rating: RatingArg, write: &WriteArgs, json: bool) ->
         for evaluation in &evaluations {
             let _ = writeln!(summary, "  {}  {}", evaluation.r#ref, evaluation.title);
         }
-        write.confirm(&summary)?;
+        write.confirm(&summary, ctx.no_input)?;
     }
     let mut filled: Vec<FilledEvaluation> = Vec::new();
     for evaluation in evaluations {
@@ -133,7 +136,7 @@ fn run_fill(refs: &[usize], rating: RatingArg, write: &WriteArgs, json: bool) ->
         rating,
         evaluations: filled,
     };
-    output::print(&report, "web", json, |report| {
+    output::print(&report, "web", ctx.format, |report| {
         if report.evaluations.is_empty() {
             return "SIMASTER offers no evaluation forms to fill in.\n".to_owned();
         }

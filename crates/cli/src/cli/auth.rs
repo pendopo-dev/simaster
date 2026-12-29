@@ -10,7 +10,11 @@ use simaster::{
     },
 };
 
-use crate::{error::Error, output};
+use crate::{
+    cli::Context,
+    error::Error,
+    output::{self, Format},
+};
 
 /// Sign in and manage local sessions.
 #[derive(Debug, Args)]
@@ -43,24 +47,24 @@ enum AuthCommand {
     Logout,
 }
 
-pub fn run(auth: Auth, json: bool) -> Result<(), Error> {
+pub fn run(auth: Auth, ctx: Context) -> Result<(), Error> {
     match auth.command {
         AuthCommand::Login {
             username,
             password_stdin,
             save_password,
-        } => web_login(username, password_stdin, save_password, json),
+        } => web_login(username, password_stdin, save_password, ctx),
         AuthCommand::Status => {
             let username = Web::open()?.status()?;
-            print_status(username.as_deref(), "local", json)
+            print_status(username.as_deref(), "local", ctx.format)
         }
         AuthCommand::Logout => {
             // Try both, so a failure on one never leaves the other behind.
             let password = SavedPassword::delete();
             let session = Web::open()?.logout();
             let removed = password? | session?;
-            if json {
-                print_data(serde_json::json!({"removed": removed}), "local")
+            if ctx.format.is_machine() {
+                print_data(serde_json::json!({"removed": removed}), "local", ctx.format)
             } else {
                 output::print_text("Local session and saved password cleared.\n")
             }
@@ -72,24 +76,34 @@ fn web_login(
     username: Option<String>,
     password_stdin: bool,
     save_password: bool,
-    json: bool,
+    ctx: Context,
 ) -> Result<(), Error> {
     let mut web = Web::open()?;
     // Read this first: `reuse` forgets an expired session.
     let account = username.clone().or(web.status()?);
     if !save_password && let Some(username) = web.reuse(username.as_deref())? {
-        return print_status(Some(&username), "web", json);
+        return print_status(Some(&username), "web", ctx.format);
     }
     if !save_password
         && !password_stdin
         && let Some(saved) = SavedPassword::load()?
         && account.is_none_or(|account| account == saved.username)
     {
-        web.login(&saved.username, &saved.password, human_answer)
-            .map_err(saved_password_error)?;
-        return print_status(Some(&saved.username), "web", json);
+        login_with_captcha(&mut web, &saved.username, &saved.password, ctx.no_input).map_err(
+            |err| match err {
+                Error::Core(core) => saved_password_error(core),
+                other => other,
+            },
+        )?;
+        return print_status(Some(&saved.username), "web", ctx.format);
     }
 
+    if !password_stdin && ctx.no_input {
+        return Err(Error::InputRequired(
+            "web login needs interactive credentials; pass --username <user> --password-stdin or sign in first"
+                .to_owned(),
+        ));
+    }
     if !password_stdin && !io::stdin().is_terminal() {
         return Err(Error::Config(
             "web login needs a terminal for credentials (or pass --username <user> --password-stdin)".to_owned(),
@@ -97,6 +111,11 @@ fn web_login(
     }
     let username = match username {
         Some(username) => username,
+        None if ctx.no_input => {
+            return Err(Error::InputRequired(
+                "--username is required with --no-input".to_owned(),
+            ));
+        }
         None if io::stdin().is_terminal() => prompt("UGM username: ")?,
         None => {
             return Err(Error::Config(
@@ -110,14 +129,38 @@ fn web_login(
     } else {
         rpassword::prompt_password("UGM password: ")?
     };
-    web.login(&username, &password, human_answer)?;
+    login_with_captcha(&mut web, &username, &password, ctx.no_input)?;
     if save_password {
         let saved = SavedPassword { username, password };
         saved.save()?;
         eprintln!("Password saved unencrypted. `simaster auth logout` removes it.");
-        return print_status(Some(&saved.username), "web", json);
+        return print_status(Some(&saved.username), "web", ctx.format);
     }
-    print_status(Some(&username), "web", json)
+    print_status(Some(&username), "web", ctx.format)
+}
+
+fn login_with_captcha(
+    web: &mut Web,
+    username: &str,
+    password: &str,
+    no_input: bool,
+) -> Result<(), Error> {
+    let mut blocked = false;
+    let result = web.login(username, password, |challenge| {
+        if no_input {
+            blocked = true;
+            return Err(CoreError::Failed(
+                "SIMASTER requested a CAPTCHA, which cannot be answered with --no-input",
+            ));
+        }
+        human_answer(challenge)
+    });
+    if blocked {
+        return Err(Error::InputRequired(
+            "SIMASTER requested a CAPTCHA, which cannot be answered with --no-input".to_owned(),
+        ));
+    }
+    result.map_err(Error::from)
 }
 
 /// Say which password was wrong when the user didn't type it.
@@ -167,9 +210,9 @@ fn human_answer(challenge: Challenge) -> Result<String, CoreError> {
     Ok(answer)
 }
 
-fn print_status(username: Option<&str>, source: &'static str, json: bool) -> Result<(), Error> {
+fn print_status(username: Option<&str>, source: &'static str, format: Format) -> Result<(), Error> {
     let password_saved = SavedPassword::load()?.is_some();
-    if json {
+    if format.is_machine() {
         return print_data(
             serde_json::json!({
                 "status": if username.is_some() { "signed_in" } else { "signed_out" },
@@ -181,6 +224,7 @@ fn print_status(username: Option<&str>, source: &'static str, json: bool) -> Res
                 "password_saved": password_saved,
             }),
             source,
+            format,
         );
     }
 
@@ -194,6 +238,6 @@ fn print_status(username: Option<&str>, source: &'static str, json: bool) -> Res
     output::print_text(text)
 }
 
-fn print_data(data: impl Serialize, source: &'static str) -> Result<(), Error> {
-    output::print_json(&output::local_envelope(data, source))
+fn print_data(data: impl Serialize, source: &'static str, format: Format) -> Result<(), Error> {
+    output::print_machine(&output::local_envelope(data, source), format)
 }

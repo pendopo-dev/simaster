@@ -6,7 +6,11 @@ use simaster::{
     profile::{self, Identity, UserProfile},
 };
 
-use crate::{cli::READ_EXIT_CODES, error::Error, output};
+use crate::{
+    cli::READ_EXIT_CODES,
+    error::Error,
+    output::{self, Format},
+};
 
 #[derive(Debug, Args)]
 pub struct Profile {
@@ -21,23 +25,23 @@ enum ProfileCommand {
     Show,
 }
 
-pub fn run_whoami(json: bool) -> Result<(), Error> {
+pub fn run_whoami(format: Format) -> Result<(), Error> {
     let mut web = Web::open()?;
     let identity = profile::whoami(&mut web)?;
-    if json {
-        output::print_json(&output::envelope(identity, "web", Vec::new()))
+    if format.is_machine() {
+        output::print_machine(&output::envelope(identity, "web", Vec::new()), format)
     } else {
         print_identity(&identity)
     }
 }
 
-pub fn run(profile_cmd: &Profile, json: bool) -> Result<(), Error> {
+pub fn run(profile_cmd: &Profile, format: Format) -> Result<(), Error> {
     match profile_cmd.command {
         ProfileCommand::Show => {
             let mut web = Web::open()?;
             let user_profile = profile::show(&mut web)?;
-            if json {
-                output::print_json(&output::envelope(user_profile, "web", Vec::new()))
+            if format.is_machine() {
+                output::print_machine(&output::envelope(user_profile, "web", Vec::new()), format)
             } else {
                 print_profile(&user_profile)
             }

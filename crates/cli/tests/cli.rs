@@ -452,3 +452,127 @@ fn kkn_uses_saved_sites_and_account() {
     assert_eq!(logout["data"]["removed"], true);
     assert!(!password_file.exists());
 }
+
+#[test]
+fn format_json_and_jsonl_flags_work_and_conflict_with_json_shorthand() {
+    let config_home = tempfile::tempdir().unwrap();
+
+    simaster()
+        .args(["doctor", "--json", "--format", "jsonl"])
+        .assert()
+        .code(2);
+
+    let json_out = simaster()
+        .args(["doctor", "--format", "json"])
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .output()
+        .unwrap();
+    assert!(json_out.status.success());
+    let json_val: serde_json::Value = serde_json::from_slice(&json_out.stdout).unwrap();
+    assert_eq!(json_val["schema_version"], 1);
+
+    let stream_out = simaster()
+        .args(["doctor", "--format", "jsonl"])
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .output()
+        .unwrap();
+    assert!(stream_out.status.success());
+    let stream_text = String::from_utf8(stream_out.stdout).unwrap();
+    assert_eq!(stream_text.lines().count(), 1);
+    let stream_val: serde_json::Value =
+        serde_json::from_str(stream_text.lines().next().unwrap()).unwrap();
+    assert_eq!(stream_val["schema_version"], 1);
+    assert_eq!(stream_val["data"]["auth"]["status"], "signed_out");
+
+    let text_out = simaster()
+        .args(["doctor", "--format", "text"])
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .output()
+        .unwrap();
+    assert!(text_out.status.success());
+    assert!(
+        String::from_utf8(text_out.stdout)
+            .unwrap()
+            .contains("simaster doctor")
+    );
+
+    // kkn report --kind must compose cleanly with --json and --format json without arg collision.
+    for extra in [&["--json"][..], &["--format", "json"][..]] {
+        let out = simaster()
+            .args(["kkn", "report", "--kind", "html"])
+            .args(extra)
+            .env("XDG_CONFIG_HOME", config_home.path())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(3), "{extra:?}: {out:?}");
+        let err_val: serde_json::Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(err_val["error"]["code"], "AUTH_REQUIRED");
+    }
+
+    // Errors under --format jsonl are emitted as one compact JSON line on stderr.
+    let err_out = simaster()
+        .args(["auth", "login", "--no-input", "--format", "jsonl"])
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .output()
+        .unwrap();
+    assert_eq!(err_out.status.code(), Some(1));
+    assert!(err_out.stdout.is_empty());
+    let err_text = String::from_utf8(err_out.stderr).unwrap();
+    assert_eq!(err_text.lines().count(), 1);
+    let err_val: serde_json::Value =
+        serde_json::from_str(err_text.lines().next().unwrap()).unwrap();
+    assert_eq!(err_val["error"]["code"], "INPUT_REQUIRED");
+}
+
+#[test]
+fn no_input_refuses_every_prompt_site_with_typed_error() {
+    let config_home = tempfile::tempdir().unwrap();
+    let assert_input_required = |args: &[&str], extra_envs: &[(&str, &str)]| {
+        let mut cmd = simaster();
+        cmd.args(args)
+            .args(["--no-input", "--json"])
+            .env("XDG_CONFIG_HOME", config_home.path());
+        for (k, v) in extra_envs {
+            cmd.env(k, v);
+        }
+        let output = cmd.output().unwrap();
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {output:?}");
+        assert!(output.stdout.is_empty(), "{args:?}: stdout must be empty");
+        let value: serde_json::Value =
+            serde_json::from_slice(&output.stderr).expect("stderr must be valid JSON");
+        assert_eq!(
+            value["error"]["code"], "INPUT_REQUIRED",
+            "{args:?}: {value}"
+        );
+    };
+
+    // Auth credential & username prompts.
+    assert_input_required(&["auth", "login"], &[]);
+    assert_input_required(&["auth", "login", "--password-stdin"], &[]);
+
+    // Write confirmation prompts (KKN + EDOM).
+    assert_input_required(
+        &[
+            "kkn",
+            "entry",
+            "edit",
+            "1.2",
+            "--title",
+            "T",
+            "--allow-write",
+        ],
+        &[],
+    );
+    assert_input_required(&["edom", "fill", "--rating", "baik", "--allow-write"], &[]);
+
+    // KKN username & password prompts.
+    assert_input_required(&["kkn", "check-in", "--dry-run"], &[]);
+    assert_input_required(
+        &["kkn", "status", "--username", "mock.user"],
+        &[
+            ("SIMASTER_CLIENT_ID", "mock-id"),
+            ("SIMASTER_CLIENT_SECRET", "mock-secret"),
+            ("SIMASTER_REDIRECT_URI", "https://example.invalid/cb"),
+        ],
+    );
+}
