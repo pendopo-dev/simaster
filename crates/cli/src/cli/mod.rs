@@ -1,6 +1,6 @@
 use clap::{Parser, Subcommand};
 
-use crate::error::Error;
+use crate::{error::Error, output::Format};
 
 pub mod academic;
 pub mod auth;
@@ -15,6 +15,13 @@ mod write;
 const WRITE_EXIT_CODES: &str = "Exit codes: 1 local IO, configuration, invalid input, cancelled, or not found, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied or change rejected, 7 --allow-write is missing.";
 pub const READ_EXIT_CODES: &str = "Exit codes: 1 local IO, not found, or not implemented, 3 authentication required or expired, 4 network or rate limit, 5 upstream response, 6 permission denied.";
 
+/// Global runtime options shared by subcommands.
+#[derive(Debug, Clone, Copy)]
+pub struct Context {
+    pub format: Format,
+    pub no_input: bool,
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "simaster",
@@ -23,9 +30,17 @@ pub const READ_EXIT_CODES: &str = "Exit codes: 1 local IO, not found, or not imp
     propagate_version = true
 )]
 pub struct Cli {
-    /// Emit machine-readable JSON.
-    #[arg(long, global = true)]
+    /// Emit machine-readable JSON (shorthand for --format json).
+    #[arg(long, global = true, conflicts_with = "format")]
     pub json: bool,
+
+    /// Output format: text, json, or jsonl.
+    #[arg(long, global = true, value_enum)]
+    pub format: Option<Format>,
+
+    /// Fail with a typed error instead of prompting for interactive input.
+    #[arg(long, global = true)]
+    pub no_input: bool,
 
     /// Enable debug logging to stderr.
     #[arg(long, global = true)]
@@ -33,6 +48,16 @@ pub struct Cli {
 
     #[command(subcommand)]
     pub command: Command,
+}
+
+impl Cli {
+    pub fn format(&self) -> Format {
+        if self.json {
+            Format::Json
+        } else {
+            self.format.unwrap_or(Format::Text)
+        }
+    }
 }
 
 #[derive(Debug, Subcommand)]
@@ -65,18 +90,22 @@ pub enum Command {
 }
 
 pub fn run(cli: Cli) -> Result<(), Error> {
+    let ctx = Context {
+        format: cli.format(),
+        no_input: cli.no_input,
+    };
     match cli.command {
-        Command::Auth(auth) => auth::run(auth, cli.json),
-        Command::Whoami => profile::run_whoami(cli.json),
-        Command::Profile(profile) => profile::run(&profile, cli.json),
-        Command::Schedule(schedule) => academic::run_schedule(&schedule, cli.json),
-        Command::Grades(grades) => academic::run_grades(&grades, cli.json),
-        Command::Attendance(attendance) => academic::run_attendance(&attendance, cli.json),
-        Command::Transcript(transcript) => academic::run_transcript(&transcript, cli.json),
-        Command::Exams(exams) => academic::run_exams(&exams, cli.json),
-        Command::Edom(edom) => edom::run(edom, cli.json),
-        Command::Kkn(kkn) => kkn::run(kkn, cli.json),
-        Command::Doctor(_) => doctor::run(cli.json),
+        Command::Auth(auth) => auth::run(auth, ctx),
+        Command::Whoami => profile::run_whoami(ctx.format),
+        Command::Profile(profile) => profile::run(&profile, ctx.format),
+        Command::Schedule(schedule) => academic::run_schedule(&schedule, ctx.format),
+        Command::Grades(grades) => academic::run_grades(&grades, ctx.format),
+        Command::Attendance(attendance) => academic::run_attendance(&attendance, ctx.format),
+        Command::Transcript(transcript) => academic::run_transcript(&transcript, ctx.format),
+        Command::Exams(exams) => academic::run_exams(&exams, ctx.format),
+        Command::Edom(edom) => edom::run(edom, ctx),
+        Command::Kkn(kkn) => kkn::run(kkn, ctx),
+        Command::Doctor(_) => doctor::run(ctx.format),
         Command::Completions(completions) => completions::run(&completions),
     }
 }

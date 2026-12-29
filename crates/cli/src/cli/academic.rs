@@ -9,7 +9,11 @@ use simaster::{
     auth::web::Web,
 };
 
-use crate::{cli::READ_EXIT_CODES, error::Error, output};
+use crate::{
+    cli::READ_EXIT_CODES,
+    error::Error,
+    output::{self, Format},
+};
 
 /// The semester to read instead of the current one.
 #[derive(Debug, Args)]
@@ -98,41 +102,41 @@ enum ExamsCommand {
     List(SemesterArg),
 }
 
-pub fn run_schedule(schedule: &Schedule, json: bool) -> Result<(), Error> {
+pub fn run_schedule(schedule: &Schedule, format: Format) -> Result<(), Error> {
     let mut web = Web::open()?;
     let data = match &schedule.command {
         ScheduleCommand::Today => api::schedule_today(&mut web)?,
         ScheduleCommand::Week(arg) => api::schedule_week(&mut web, arg.semester.as_deref())?,
     };
-    output::print(&data, "web", json, |entries| format_schedule(entries))
+    output::print_list(&data, "web", format, format_schedule)
 }
 
-pub fn run_grades(grades: &Grades, json: bool) -> Result<(), Error> {
+pub fn run_grades(grades: &Grades, format: Format) -> Result<(), Error> {
     let mut web = Web::open()?;
     match &grades.command {
-        GradesCommand::List(arg) => output::print(
+        GradesCommand::List(arg) => output::print_list(
             &api::grades_list(&mut web, arg.semester.as_deref())?,
             "web",
-            json,
-            |entries| format_grades(entries),
+            format,
+            format_grades,
         ),
         GradesCommand::Summary(arg) => output::print(
             &api::grades_summary(&mut web, arg.semester.as_deref())?,
             "web",
-            json,
+            format,
             format_grade_summary,
         ),
     }
 }
 
-pub fn run_attendance(attendance: &Attendance, json: bool) -> Result<(), Error> {
+pub fn run_attendance(attendance: &Attendance, format: Format) -> Result<(), Error> {
     let mut web = Web::open()?;
     match &attendance.command {
-        AttendanceCommand::Summary(arg) => output::print(
+        AttendanceCommand::Summary(arg) => output::print_list(
             &api::attendance_summary(&mut web, arg.semester.as_deref())?,
             "web",
-            json,
-            |entries| format_attendance(entries),
+            format,
+            format_attendance,
         ),
         AttendanceCommand::Show {
             course_code,
@@ -140,26 +144,26 @@ pub fn run_attendance(attendance: &Attendance, json: bool) -> Result<(), Error> 
         } => output::print(
             &api::attendance_show(&mut web, course_code, semester.semester.as_deref())?,
             "web",
-            json,
+            format,
             format_attendance_detail,
         ),
     }
 }
 
-pub fn run_transcript(transcript: &Transcript, json: bool) -> Result<(), Error> {
+pub fn run_transcript(transcript: &Transcript, format: Format) -> Result<(), Error> {
     let mut web = Web::open()?;
     let data = match transcript.command {
         TranscriptCommand::Show => api::transcript_show(&mut web)?,
     };
-    output::print(&data, "web", json, format_transcript)
+    output::print(&data, "web", format, format_transcript)
 }
 
-pub fn run_exams(exams: &Exams, json: bool) -> Result<(), Error> {
+pub fn run_exams(exams: &Exams, format: Format) -> Result<(), Error> {
     let mut web = Web::open()?;
     let data = match &exams.command {
         ExamsCommand::List(arg) => api::exams_list(&mut web, arg.semester.as_deref())?,
     };
-    output::print(&data, "web", json, |entries| format_exams(entries))
+    output::print_list(&data, "web", format, format_exams)
 }
 
 fn format_schedule(entries: &[ScheduleEntry]) -> String {

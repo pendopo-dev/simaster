@@ -24,13 +24,13 @@ use simaster::{
 
 use crate::{
     cli::{
-        READ_EXIT_CODES, WRITE_EXIT_CODES,
+        Context, READ_EXIT_CODES, WRITE_EXIT_CODES,
         auth::{prompt, read_password_stdin, saved_password_error},
         report,
         write::WriteArgs,
     },
     error::Error,
-    output,
+    output::{self, Format},
 };
 
 const CLIENT_DOCS: &str = "https://pendopo-dev.github.io/simaster/docs/kkn/check-in#ugm-id-client";
@@ -357,19 +357,19 @@ struct CheckInReport {
     results: Vec<CheckInEntry>,
 }
 
-pub fn run(kkn: Kkn, json: bool) -> Result<(), Error> {
+pub fn run(kkn: Kkn, ctx: Context) -> Result<(), Error> {
     match kkn.command {
         KknCommand::Logbook => {
             let logbook = kkn::logbook(&mut Web::open()?)?;
-            output::print(&logbook, "web", json, format_logbook)
+            output::print(&logbook, "web", ctx.format, format_logbook)
         }
         KknCommand::Hours => {
             let hours = kkn::logbook(&mut Web::open()?)?.hours();
-            output::print(&hours, "web", json, format_hours)
+            output::print(&hours, "web", ctx.format, format_hours)
         }
         KknCommand::Members { target } => {
             let members = kkn::members(&mut Web::open()?, target)?;
-            output::print(&members, "web", json, |members| format_members(members))
+            output::print_list(&members, "web", ctx.format, format_members)
         }
         KknCommand::Report { format } => {
             let mut web = Web::open()?;
@@ -381,34 +381,37 @@ pub fn run(kkn: Kkn, json: bool) -> Result<(), Error> {
                 }
                 ReportFormat::Ics => ("ics", report::ics(&logbook, kkn::now())),
             };
-            if json {
-                output::print_json(&output::envelope(
-                    serde_json::json!({"format": name, "content": content}),
-                    "web",
-                    Vec::new(),
-                ))
+            if ctx.format.is_machine() {
+                output::print_machine(
+                    &output::envelope(
+                        serde_json::json!({"format": name, "content": content}),
+                        "web",
+                        Vec::new(),
+                    ),
+                    ctx.format,
+                )
             } else {
                 output::print_text(content)
             }
         }
-        KknCommand::Entry { command } => run_entry(command, json),
-        KknCommand::Activity { command } => run_activity(command, json),
+        KknCommand::Entry { command } => run_entry(command, ctx),
+        KknCommand::Activity { command } => run_activity(command, ctx),
         KknCommand::Attend {
             selection,
             location,
             write,
-        } => run_attend(selection, &location, &write, json),
-        KknCommand::Status { targets, login } => run_status(&targets, &login, json),
+        } => run_attend(selection, &location, &write, ctx),
+        KknCommand::Status { targets, login } => run_status(&targets, &login, ctx),
         KknCommand::CheckIn {
             targets,
             site,
             login,
             write,
-        } => run_check_in(&targets, &site, &login, &write, json),
+        } => run_check_in(&targets, &site, &login, &write, ctx),
     }
 }
 
-fn run_entry(command: EntryCommand, json: bool) -> Result<(), Error> {
+fn run_entry(command: EntryCommand, ctx: Context) -> Result<(), Error> {
     let (operation, target, input, write) = match command {
         EntryCommand::Add {
             program,
@@ -455,12 +458,12 @@ fn run_entry(command: EntryCommand, json: bool) -> Result<(), Error> {
         &target.to_string(),
         &input.changes(),
         &write,
-        json,
+        ctx,
         |web| kkn::draft_entry(web, target, &input),
     )
 }
 
-fn run_activity(command: ActivityCommand, json: bool) -> Result<(), Error> {
+fn run_activity(command: ActivityCommand, ctx: Context) -> Result<(), Error> {
     let (operation, target, input, write) = match command {
         ActivityCommand::Add {
             entry,
@@ -513,7 +516,7 @@ fn run_activity(command: ActivityCommand, json: bool) -> Result<(), Error> {
         &target.to_string(),
         &input.changes(),
         &write,
-        json,
+        ctx,
         |web| kkn::draft_activity(web, target, &input),
     )
 }
@@ -524,10 +527,10 @@ fn run_draft(
     target: &str,
     requested: &[Change],
     write: &WriteArgs,
-    json: bool,
+    ctx: Context,
     draft: impl FnOnce(&mut Web) -> Result<Draft, simaster::Error>,
 ) -> Result<(), Error> {
-    write.check(json)?;
+    write.check(ctx)?;
     let report = |dry_run, changes| WriteReport {
         operation,
         target: target.to_owned(),
@@ -535,23 +538,28 @@ fn run_draft(
         changes,
     };
     if write.dry_run {
-        return print_local(&report(true, requested), json, Vec::new(), format_write);
+        return print_local(
+            &report(true, requested),
+            ctx.format,
+            Vec::new(),
+            format_write,
+        );
     }
     let mut web = Web::open()?;
     let draft = draft(&mut web)?;
     let report = report(false, draft.changes());
-    write.confirm(&format_changes(&report))?;
+    write.confirm(&format_changes(&report), ctx.no_input)?;
     kkn::submit(&mut web, &draft)?;
-    output::print(&report, "web", json, format_write)
+    output::print(&report, "web", ctx.format, format_write)
 }
 
 fn run_attend(
     selection: SelectionArgs,
     location: &OwnLocationArgs,
     write: &WriteArgs,
-    json: bool,
+    ctx: Context,
 ) -> Result<(), Error> {
-    write.check(json)?;
+    write.check(ctx)?;
     let location = location.resolve()?;
     let selection = if selection.due {
         Selection::Due
@@ -583,12 +591,12 @@ fn run_attend(
             requested: attended(selected.unattended),
             already_attended: attended(selected.already_attended),
         };
-        return output::print_with_warnings(&report, "web", json, warnings, |_| summary);
+        return output::print_with_warnings(&report, "web", ctx.format, warnings, |_| summary);
     }
     if !selected.unattended.is_empty() {
         let mut summary = format!("Record attendance at {location}:\n");
         format_activities(&mut summary, &selected.unattended);
-        write.confirm(&summary)?;
+        write.confirm(&summary, ctx.no_input)?;
     }
     let mut recorded = Vec::new();
     let mut rejected = Vec::new();
@@ -623,7 +631,7 @@ fn run_attend(
         recorded: attended(recorded),
         already_attended: attended(selected.already_attended),
     };
-    output::print_with_warnings(&report, "web", json, warnings, format_attend)
+    output::print_with_warnings(&report, "web", ctx.format, warnings, format_attend)
 }
 
 fn refs(activities: &[Activity]) -> Vec<String> {
@@ -643,11 +651,11 @@ fn attended(activities: Vec<Activity>) -> Vec<AttendedActivity> {
         .collect()
 }
 
-fn run_status(targets: &TargetArgs, login: &LoginArgs, json: bool) -> Result<(), Error> {
+fn run_status(targets: &TargetArgs, login: &LoginArgs, ctx: Context) -> Result<(), Error> {
     let named = targets.named()?;
     let client = oauth_client()?;
-    let operator = login.username()?;
-    let service = sign_in(&client, &operator, login.password_stdin)?;
+    let operator = login.username(ctx.no_input)?;
+    let service = sign_in(&client, &operator, login.password_stdin, ctx.no_input)?;
     let statuses = named
         .unwrap_or_else(|| vec![operator])
         .into_iter()
@@ -664,9 +672,7 @@ fn run_status(targets: &TargetArgs, login: &LoginArgs, json: bool) -> Result<(),
             })
         })
         .collect::<Result<Vec<_>, simaster::Error>>()?;
-    output::print(&statuses, "vnext", json, |statuses| {
-        format_statuses(statuses)
-    })
+    output::print_list(&statuses, "vnext", ctx.format, format_statuses)
 }
 
 fn run_check_in(
@@ -674,11 +680,11 @@ fn run_check_in(
     site: &SiteArgs,
     login: &LoginArgs,
     write: &WriteArgs,
-    json: bool,
+    ctx: Context,
 ) -> Result<(), Error> {
-    write.check(json)?;
+    write.check(ctx)?;
     let named = targets.named()?;
-    let operator = login.username()?;
+    let operator = login.username(ctx.no_input)?;
     let targets = site.targets(named.unwrap_or_else(|| vec![operator.clone()]))?;
     if write.dry_run {
         let report = CheckInReport {
@@ -694,14 +700,14 @@ fn run_check_in(
             .map(|err| err.message())
             .into_iter()
             .collect();
-        return print_local(&report, json, warnings, |_| {
+        return print_local(&report, ctx.format, warnings, |_| {
             format!("Dry run. {}", format_targets(&operator, &targets))
         });
     }
 
     let client = oauth_client()?;
-    write.confirm(&format_targets(&operator, &targets))?;
-    let service = sign_in(&client, &operator, login.password_stdin)?;
+    write.confirm(&format_targets(&operator, &targets), ctx.no_input)?;
+    let service = sign_in(&client, &operator, login.password_stdin, ctx.no_input)?;
     let batch = service
         .check_in_all(&targets)
         .map_err(|err| Error::CheckIn {
@@ -714,7 +720,13 @@ fn run_check_in(
         dry_run: false,
         results: batch.results,
     };
-    output::print_with_warnings(&report, "vnext", json, batch.warnings, format_check_in)
+    output::print_with_warnings(
+        &report,
+        "vnext",
+        ctx.format,
+        batch.warnings,
+        format_check_in,
+    )
 }
 
 /// Read the student's saved KKN sites.
@@ -792,13 +804,17 @@ impl SiteArgs {
 
 impl LoginArgs {
     /// The named account, the signed-in or saved one, or one typed at the prompt.
-    fn username(&self) -> Result<String, Error> {
+    fn username(&self, no_input: bool) -> Result<String, Error> {
         let username = if let Some(username) = &self.username {
             username.clone()
         } else if let Some(username) = Web::open()?.status()? {
             username
         } else if let Some(saved) = SavedPassword::load()? {
             saved.username
+        } else if no_input {
+            return Err(Error::InputRequired(
+                "--username is required with --no-input when no account is signed in".to_owned(),
+            ));
         } else if self.password_stdin || !io::stdin().is_terminal() {
             return Err(Error::Config(
                 "--username is required when no account is signed in".to_owned(),
@@ -831,6 +847,7 @@ fn sign_in(
     client: &oauth::Client,
     username: &str,
     password_stdin: bool,
+    no_input: bool,
 ) -> Result<Checkpoint, Error> {
     let password = if password_stdin {
         read_password_stdin()?
@@ -838,6 +855,11 @@ fn sign_in(
         let token =
             oauth::sign_in(client, username, &saved.password).map_err(saved_password_error)?;
         return Ok(Checkpoint::new(token)?);
+    } else if no_input {
+        return Err(Error::InputRequired(
+            "password prompt refused under --no-input (save it with `simaster auth login --save-password`, or pass --password-stdin)"
+                .to_owned(),
+        ));
     } else if io::stdin().is_terminal() {
         rpassword::prompt_password("UGM password: ")?
     } else {
@@ -894,19 +916,19 @@ fn own_activity(raw: &str) -> Result<ActivityTarget, String> {
 
 fn print_local<T: Serialize>(
     data: &T,
-    json: bool,
+    format: Format,
     warnings: Vec<String>,
-    format: impl FnOnce(&T) -> String,
+    render: impl FnOnce(&T) -> String,
 ) -> Result<(), Error> {
-    if json {
+    if format.is_machine() {
         let mut envelope = output::local_envelope(data, "local");
         envelope.meta.warnings = warnings;
-        return output::print_json(&envelope);
+        return output::print_machine(&envelope, format);
     }
     for warning in warnings {
         eprintln!("warning: {warning}");
     }
-    output::print_text(format(data))
+    output::print_text(render(data))
 }
 
 fn format_logbook(logbook: &Logbook) -> String {

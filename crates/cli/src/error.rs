@@ -8,6 +8,9 @@ pub enum Error {
     #[error("configuration error: {0}")]
     Config(String),
 
+    #[error("{0}")]
+    InputRequired(String),
+
     /// Attendance stopped or was partly refused; `recorded` was saved anyway.
     #[error(
         "{source}{}; recorded: {}{}",
@@ -71,6 +74,7 @@ impl Error {
             | Self::CheckIn { source: err, .. }
             | Self::Evaluation { source: err, .. } => err.code(),
             Self::Config(_) => "CONFIG",
+            Self::InputRequired(_) => "INPUT_REQUIRED",
             Self::SavedPasswordRejected => "AUTH_FAILED",
             Self::WriteNotAllowed => "WRITE_NOT_ALLOWED",
             Self::Cancelled => "CANCELLED",

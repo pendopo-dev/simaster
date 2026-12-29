@@ -3,9 +3,13 @@ title: JSON output
 description: The JSON format simaster prints with --json, field by field.
 ---
 
-Pass `--json` to print one JSON document on stdout. Logs and warnings go to stderr, so stdout is always valid JSON when the command succeeds.
+Pass `--json` (or `--format json`) to print one JSON document on stdout, or `--format jsonl` to stream list items as one compact JSON object per line. Logs and warnings go to stderr, so stdout is always valid JSON or JSONL when the command succeeds.
 
-simaster prints JSON only when you pass `--json`. It does not switch formats when stdout is a pipe.
+simaster prints JSON or JSONL only when you ask for it. It does not switch formats when stdout is a pipe.
+
+## JSONL streaming (`--format jsonl`)
+
+List commands (`schedule today`, `schedule week`, `grades list`, `attendance summary`, `exams list`, `edom list`, `kkn members`, `kkn status`) emit one compact JSON object per line and flush each line, so output stays line-parseable even if stopped mid-stream (for example with `head -n 1`). Single-object commands emit one compact JSON envelope on a single line. Errors on stderr are also printed as one compact JSON line.
 
 ## Envelope
 

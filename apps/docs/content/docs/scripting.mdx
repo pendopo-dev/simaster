@@ -9,7 +9,8 @@ simaster is built to be called by other programs. Follow these rules and your sc
 
 ## Rules
 
-- Always pass `--json` and read stdout. Table output can change between releases.
+- Always pass `--json` (or `--format json` / `--format jsonl`) and read stdout. Table output can change between releases.
+- Pass `--no-input` so simaster fails with `INPUT_REQUIRED` instead of waiting on a prompt.
 - Branch on the exit code and error code, never on the error message.
 - Read stderr for logs, warnings, and errors. With `--json`, errors are JSON there too.
 - Sign in once by hand. Signing in can require a CAPTCHA, which needs a person to answer.
