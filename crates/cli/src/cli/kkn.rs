@@ -59,9 +59,9 @@ enum KknCommand {
     /// Print a report of your activities.
     #[command(after_help = READ_EXIT_CODES)]
     Report {
-        /// Report format.
+        /// Report kind (`html` or `ics`).
         #[arg(long, value_enum)]
-        format: ReportFormat,
+        kind: ReportFormat,
     },
     /// Add or edit logbook entries.
     Entry {
@@ -371,10 +371,10 @@ pub fn run(kkn: Kkn, ctx: Context) -> Result<(), Error> {
             let members = kkn::members(&mut Web::open()?, target)?;
             output::print_list(&members, "web", ctx.format, format_members)
         }
-        KknCommand::Report { format } => {
+        KknCommand::Report { kind } => {
             let mut web = Web::open()?;
             let logbook = kkn::logbook(&mut web)?;
-            let (name, content) = match format {
+            let (name, content) = match kind {
                 ReportFormat::Html => {
                     let student = profile::whoami(&mut web)?.name;
                     ("html", report::html(&logbook, &student, kkn::now()))

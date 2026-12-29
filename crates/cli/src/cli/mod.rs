@@ -109,3 +109,15 @@ pub fn run(cli: Cli) -> Result<(), Error> {
         Command::Completions(completions) => completions::run(&completions),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
+
+    use super::Cli;
+
+    #[test]
+    fn cli_command_tree_has_no_arg_collisions() {
+        Cli::command().debug_assert();
+    }
+}

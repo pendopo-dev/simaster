@@ -484,6 +484,31 @@ fn format_json_and_jsonl_flags_work_and_conflict_with_json_shorthand() {
     assert_eq!(stream_val["schema_version"], 1);
     assert_eq!(stream_val["data"]["auth"]["status"], "signed_out");
 
+    let text_out = simaster()
+        .args(["doctor", "--format", "text"])
+        .env("XDG_CONFIG_HOME", config_home.path())
+        .output()
+        .unwrap();
+    assert!(text_out.status.success());
+    assert!(
+        String::from_utf8(text_out.stdout)
+            .unwrap()
+            .contains("simaster doctor")
+    );
+
+    // kkn report --kind must compose cleanly with --json and --format json without arg collision.
+    for extra in [&["--json"][..], &["--format", "json"][..]] {
+        let out = simaster()
+            .args(["kkn", "report", "--kind", "html"])
+            .args(extra)
+            .env("XDG_CONFIG_HOME", config_home.path())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(3), "{extra:?}: {out:?}");
+        let err_val: serde_json::Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(err_val["error"]["code"], "AUTH_REQUIRED");
+    }
+
     // Errors under --format jsonl are emitted as one compact JSON line on stderr.
     let err_out = simaster()
         .args(["auth", "login", "--no-input", "--format", "jsonl"])
