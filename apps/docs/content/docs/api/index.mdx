@@ -1,0 +1,25 @@
+---
+title: SIMASTER Web API
+description: Unofficial endpoint reference documented from captured browser traffic and prior-art clients.
+---
+
+This section renders `openapi/simaster-web/openapi.yaml` inside the docs site.
+
+Responses on the `simaster.ugm.ac.id` portal surface are **HTML fragments, not JSON**. Authentication uses UGM CAS SSO followed by a CAPTCHA challenge.
+
+## Evidence labels
+
+Every operation displays three custom OpenAPI extensions:
+
+- `x-status`: Either `documented by UGM` or `unverified`. Nothing on this surface is documented by UGM, so every operation is `unverified`.
+- `x-live-tested`: `true` when observed in authorized captured traffic or runs; `false` for prior-art claims only.
+- `x-provenance`: The capture, run, or prior-art file backing the claim.
+
+## Groups
+
+- **auth** — CAS login and CAPTCHA-gated session establishment.
+- **beranda** — Dashboard HTML partials.
+- **akademik** — Student academic data pages (HTML).
+- **kkn** — KKN logbook pages and forms, and checkpoint check-in.
+
+Operations that change data say so in their description. The CLI gates them behind `--allow-write`.

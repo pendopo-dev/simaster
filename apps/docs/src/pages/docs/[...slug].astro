@@ -1,7 +1,7 @@
 ---
 import type { GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import Layout from '@/layouts/Layout.astro';
-import { Docs } from '@/components/docs';
+import { ApiDocs, Docs } from '@/components/docs';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
 import { source } from '@/lib/source';
 import { repoUrl } from '@/lib/shared';
@@ -18,27 +18,44 @@ export const getStaticPaths = (() => {
 type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 
 const { page } = Astro.props;
-const { body: Content, toc } = await page.data.load();
 const pageTree = await source.serializePageTree(source.getPageTree());
+const loaded = page.type === 'docs' ? await page.data.load() : undefined;
+const Content = loaded?.body;
 ---
 
 <Layout
   title={page.data.title}
   description={page.data.description}
 >
-  <Docs
-    client:load
-    transition:persist="docs"
-    pathname={Astro.url.pathname}
-    params={Astro.params}
-    tree={pageTree}
-    title={page.data.title}
-    description={page.data.description}
-    prompts={page.data.prompts}
-    toc={toc}
-    markdownUrl={`${page.url}.md`}
-    githubUrl={`${repoUrl}/blob/main/apps/docs/content/docs/${encodeURI(page.path)}`}
-  >
-    <Content components={{ a: createRelativeLink(source, page) }} />
-  </Docs>
+  {page.type === 'openapi' ? (
+    <ApiDocs
+      client:load
+      transition:persist="docs"
+      pathname={Astro.url.pathname}
+      params={Astro.params}
+      tree={pageTree}
+      title={page.data.title}
+      description={page.data.description}
+      toc={page.data.toc}
+      pageProps={page.data.getOpenAPIPageProps()}
+    />
+  ) : (
+    Content && loaded && (
+      <Docs
+        client:load
+        transition:persist="docs"
+        pathname={Astro.url.pathname}
+        params={Astro.params}
+        tree={pageTree}
+        title={page.data.title}
+        description={page.data.description}
+        prompts={page.data.prompts}
+        toc={loaded.toc}
+        markdownUrl={`${page.url}.md`}
+        githubUrl={`${repoUrl}/blob/main/apps/docs/content/docs/${encodeURI(page.path)}`}
+      >
+        <Content components={{ a: createRelativeLink(source, page) }} />
+      </Docs>
+    )
+  )}
 </Layout>
