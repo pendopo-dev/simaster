@@ -7,6 +7,8 @@ pub mod edom;
 mod form;
 pub mod kkn;
 pub mod profile;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 use std::path::PathBuf;
 

@@ -1,55 +1,11 @@
-use std::thread;
-
-use serde_json::json;
-use tiny_http::{Header, Method, Response, Server, StatusCode};
-
 use crate::{
     Error,
-    auth::{store::SecretStore, web::Web},
     profile::{BIODATA_PATH, parse_biodata_html, show, whoami},
+    test_support::{mock_web, serve_expired_redirect, serve_web_once as serve_once},
 };
 
 const BIODATA_HTML: &str = include_str!("../../tests/fixtures/mock-web-biodata.html");
 const MOCK_COOKIE: &str = "simaster-ugm_sess=mock-secret-cookie";
-
-fn mock_web(origin: &str, cookie: Option<&str>) -> Web {
-    let store = SecretStore::temp();
-    if let Some(cookie) = cookie {
-        let payload = json!({ "username": "mock-student", "cookie": cookie });
-        store.set(&serde_json::to_vec(&payload).unwrap()).unwrap();
-    }
-    Web::new(origin, origin, store).expect("mock web client should initialize")
-}
-
-fn serve_once(
-    expected_path: &'static str,
-    expected_cookie: &'static str,
-    status: u16,
-    extra_header: Option<(&'static str, &'static str)>,
-    body: &'static str,
-) -> (String, thread::JoinHandle<()>) {
-    let server = Server::http(("127.0.0.1", 0)).expect("mock server should bind");
-    let origin = format!("http://{}", server.server_addr());
-    let handle = thread::spawn(move || {
-        let request = server.recv().expect("mock server should receive request");
-        assert_eq!(*request.method(), Method::Get);
-        assert_eq!(request.url(), expected_path);
-        let cookie = request
-            .headers()
-            .iter()
-            .find(|h| h.field.equiv("Cookie"))
-            .map(|h| h.value.as_str().to_owned());
-        assert_eq!(cookie.as_deref(), Some(expected_cookie));
-        let mut resp = Response::from_string(body)
-            .with_status_code(StatusCode(status))
-            .with_header(Header::from_bytes("Content-Type", "text/html").unwrap());
-        if let Some((name, val)) = extra_header {
-            resp = resp.with_header(Header::from_bytes(name, val).unwrap());
-        }
-        request.respond(resp).unwrap();
-    });
-    (origin, handle)
-}
 
 #[test]
 fn whoami_parses_web_biodata_fixture_and_sends_session_cookie() {
@@ -98,24 +54,7 @@ fn whoami_and_profile_require_web_session() {
 
 #[test]
 fn expired_redirect_maps_to_auth_expired() {
-    let server = Server::http(("127.0.0.1", 0)).expect("mock server should bind");
-    let origin = format!("http://{}", server.server_addr());
-    let handle = thread::spawn(move || {
-        let first = server.recv().expect("first request");
-        assert_eq!(first.url(), BIODATA_PATH);
-        first
-            .respond(
-                Response::from_string("")
-                    .with_status_code(StatusCode(302))
-                    .with_header(Header::from_bytes("Location", "/").unwrap()),
-            )
-            .unwrap();
-        let second = server.recv().expect("redirect request");
-        assert_eq!(second.url(), "/");
-        second
-            .respond(Response::from_string("<html>login</html>").with_status_code(StatusCode(200)))
-            .unwrap();
-    });
+    let (origin, handle) = serve_expired_redirect(BIODATA_PATH);
     let mut web = mock_web(&origin, Some("mock-secret-cookie"));
     let err = whoami(&mut web).unwrap_err();
     handle.join().unwrap();

@@ -33,12 +33,76 @@ fn mock_entry() -> SecretStore {
     SecretStore::temp()
 }
 
+fn local_web() -> (Server, Web) {
+    let server = Server::http(("127.0.0.1", 0)).unwrap();
+    let origin = format!("http://{}", server.server_addr());
+    let web = Web::new(&origin, &origin, mock_entry()).unwrap();
+    (server, web)
+}
+
+/// Drive the `service_login -> signin_proses -> CAS GET/POST -> CAPTCHA` handshake.
+fn serve_cas_to_captcha(server: &Server) {
+    let mut direct = next(server, &Method::Post, "/services/simaster/service_login");
+    let fields = form(&mut direct);
+    assert_eq!(fields["username"], "mock-student");
+    assert_eq!(fields["password"], "mock-password");
+    respond(direct, 200, r#"{"isLogin":0}"#, &[]);
+    serve_cas_redirect_to_captcha(server);
+}
+
+fn serve_cas_redirect_to_captcha(server: &Server) {
+    let start = next(server, &Method::Get, super::SIGNIN);
+    respond(
+        start,
+        302,
+        "",
+        &[("Location", "/cas/login?service=simaster")],
+    );
+    let login = next(server, &Method::Get, "/cas/login");
+    respond(
+        login,
+        200,
+        r#"<input type="hidden" name="lt" value="mock-lt">"#,
+        &[],
+    );
+    let mut submit = next(server, &Method::Post, "/cas/login");
+    assert_eq!(form(&mut submit)["lt"], "mock-lt");
+    respond(submit, 302, "", &[("Location", super::CAPTCHA)]);
+}
+
+/// Serve one CAPTCHA page + audio asset and return the subsequent verify `POST`.
+fn serve_captcha_prompt(server: &Server, token: &str, check_cache_bust: bool) -> Request {
+    respond(
+        next(server, &Method::Get, super::CAPTCHA),
+        200,
+        &format!(r#"<input type="hidden" name="simasterUGM_token" value="{token}">"#),
+        &[],
+    );
+    let asset = next(server, &Method::Get, super::CAPTCHA_ASSET);
+    if check_cache_bust {
+        assert!(
+            asset.url().contains("?_"),
+            "asset fetch must be cache-busted"
+        );
+    }
+    respond(asset, 200, "mock-audio", &[("Content-Type", "audio/wav")]);
+    next(server, &Method::Post, super::CAPTCHA)
+}
+
+fn serve_dashboard_reuses(server: &Server, count: usize) {
+    for _ in 0..count {
+        let dashboard = next(server, &Method::Get, super::DASHBOARD);
+        assert!(dashboard.headers().iter().any(|header| {
+            header.field.equiv("Cookie") && header.value.as_str() == "simaster-ugm_sess=mock-cookie"
+        }));
+        respond(dashboard, 200, "Dashboard", &[]);
+    }
+}
+
 #[test]
 fn web_login_and_reuse_through_direct_or_human_captcha() {
     for needs_challenge in [false, true] {
-        let server = Server::http(("127.0.0.1", 0)).unwrap();
-        let origin = format!("http://{}", server.server_addr());
-        let mut web = Web::new(&origin, &origin, mock_entry()).unwrap();
+        let (server, mut web) = local_web();
 
         let portal = thread::spawn(move || {
             let mut direct = next(&server, &Method::Post, "/services/simaster/service_login");
@@ -48,33 +112,8 @@ fn web_login_and_reuse_through_direct_or_human_captcha() {
             let session = ("Set-Cookie", "simaster-ugm_sess=mock-cookie; Path=/");
             if needs_challenge {
                 respond(direct, 200, r#"{"isLogin":0}"#, &[]);
-                let start = next(&server, &Method::Get, super::SIGNIN);
-                respond(
-                    start,
-                    302,
-                    "",
-                    &[("Location", "/cas/login?service=simaster")],
-                );
-                let login = next(&server, &Method::Get, "/cas/login");
-                respond(
-                    login,
-                    200,
-                    r#"<input type="hidden" name="lt" value="mock-lt">"#,
-                    &[],
-                );
-                let mut submit = next(&server, &Method::Post, "/cas/login");
-                assert_eq!(form(&mut submit)["lt"], "mock-lt");
-                respond(submit, 302, "", &[("Location", super::CAPTCHA)]);
-                let challenge = next(&server, &Method::Get, super::CAPTCHA);
-                respond(
-                    challenge,
-                    200,
-                    r#"<input type="hidden" name="simasterUGM_token" value="mock-csrf">"#,
-                    &[],
-                );
-                let asset = next(&server, &Method::Get, super::CAPTCHA_ASSET);
-                respond(asset, 200, "mock-audio", &[("Content-Type", "audio/wav")]);
-                let mut verify = next(&server, &Method::Post, super::CAPTCHA);
+                serve_cas_redirect_to_captcha(&server);
+                let mut verify = serve_captcha_prompt(&server, "mock-csrf", false);
                 let submitted = form(&mut verify);
                 assert_eq!(submitted["captcha"], "human-answer");
                 assert_eq!(submitted["simasterUGM_token"], "mock-csrf");
@@ -88,14 +127,7 @@ fn web_login_and_reuse_through_direct_or_human_captcha() {
             } else {
                 respond(direct, 200, r#"{"isLogin":1}"#, &[session]);
             }
-            for _ in 0..2 {
-                let dashboard = next(&server, &Method::Get, super::DASHBOARD);
-                assert!(dashboard.headers().iter().any(|header| {
-                    header.field.equiv("Cookie")
-                        && header.value.as_str() == "simaster-ugm_sess=mock-cookie"
-                }));
-                respond(dashboard, 200, "Dashboard", &[]);
-            }
+            serve_dashboard_reuses(&server, 2);
         });
         web.login("mock-student", "mock-password", |challenge| {
             assert!(needs_challenge);
@@ -116,53 +148,16 @@ fn web_login_and_reuse_through_direct_or_human_captcha() {
 
 #[test]
 fn rejected_captcha_retries_with_fresh_token_and_escalates() {
-    let server = Server::http(("127.0.0.1", 0)).unwrap();
-    let origin = format!("http://{}", server.server_addr());
-    let mut web = Web::new(&origin, &origin, mock_entry()).unwrap();
+    let (server, mut web) = local_web();
 
     let portal = thread::spawn(move || {
-        respond(
-            next(&server, &Method::Post, "/services/simaster/service_login"),
-            200,
-            r#"{"isLogin":0}"#,
-            &[],
-        );
-        respond(
-            next(&server, &Method::Get, super::SIGNIN),
-            302,
-            "",
-            &[("Location", "/cas/login?service=simaster")],
-        );
-        respond(
-            next(&server, &Method::Get, "/cas/login"),
-            200,
-            r#"<input type="hidden" name="lt" value="mock-lt">"#,
-            &[],
-        );
-        respond(
-            next(&server, &Method::Post, "/cas/login"),
-            302,
-            "",
-            &[("Location", super::CAPTCHA)],
-        );
+        serve_cas_to_captcha(&server);
         let session = ("Set-Cookie", "simaster-ugm_sess=mock-cookie; Path=/");
         for (token, expected, rejected) in [
             ("csrf-1", "ocr-answer", false),
             ("csrf-2", "human-answer", true),
         ] {
-            respond(
-                next(&server, &Method::Get, super::CAPTCHA),
-                200,
-                &format!(r#"<input type="hidden" name="simasterUGM_token" value="{token}">"#),
-                &[],
-            );
-            let asset = next(&server, &Method::Get, super::CAPTCHA_ASSET);
-            assert!(
-                asset.url().contains("?_"),
-                "asset fetch must be cache-busted"
-            );
-            respond(asset, 200, "mock-audio", &[("Content-Type", "audio/wav")]);
-            let mut verify = next(&server, &Method::Post, super::CAPTCHA);
+            let mut verify = serve_captcha_prompt(&server, token, true);
             let submitted = form(&mut verify);
             assert_eq!(submitted["simasterUGM_token"], token);
             assert_eq!(submitted["captcha"], expected);
@@ -179,14 +174,7 @@ fn rejected_captcha_retries_with_fresh_token_and_escalates() {
                 );
             }
         }
-        for _ in 0..2 {
-            let dashboard = next(&server, &Method::Get, super::DASHBOARD);
-            assert!(dashboard.headers().iter().any(|header| {
-                header.field.equiv("Cookie")
-                    && header.value.as_str() == "simaster-ugm_sess=mock-cookie"
-            }));
-            respond(dashboard, 200, "Dashboard", &[]);
-        }
+        serve_dashboard_reuses(&server, 2);
     });
     web.login("mock-student", "mock-password", |challenge| {
         Ok(if challenge.rejected {
@@ -204,50 +192,14 @@ fn rejected_captcha_retries_with_fresh_token_and_escalates() {
 
 #[test]
 fn captcha_session_lost_fails_the_login() {
-    let server = Server::http(("127.0.0.1", 0)).unwrap();
-    let origin = format!("http://{}", server.server_addr());
-    let mut web = Web::new(&origin, &origin, mock_entry()).unwrap();
+    let (server, mut web) = local_web();
 
     let portal = thread::spawn(move || {
-        respond(
-            next(&server, &Method::Post, "/services/simaster/service_login"),
-            200,
-            r#"{"isLogin":0}"#,
-            &[],
-        );
-        respond(
-            next(&server, &Method::Get, super::SIGNIN),
-            302,
-            "",
-            &[("Location", "/cas/login?service=simaster")],
-        );
-        respond(
-            next(&server, &Method::Get, "/cas/login"),
-            200,
-            r#"<input type="hidden" name="lt" value="mock-lt">"#,
-            &[],
-        );
-        respond(
-            next(&server, &Method::Post, "/cas/login"),
-            302,
-            "",
-            &[("Location", super::CAPTCHA)],
-        );
-        respond(
-            next(&server, &Method::Get, super::CAPTCHA),
-            200,
-            r#"<input type="hidden" name="simasterUGM_token" value="mock-csrf">"#,
-            &[],
-        );
-        respond(
-            next(&server, &Method::Get, super::CAPTCHA_ASSET),
-            200,
-            "mock-audio",
-            &[("Content-Type", "audio/wav")],
-        );
+        serve_cas_to_captcha(&server);
+        let verify = serve_captcha_prompt(&server, "mock-csrf", false);
         // A lost session bounces the verify back to the login service.
         respond(
-            next(&server, &Method::Post, super::CAPTCHA),
+            verify,
             302,
             "",
             &[("Location", "/services/simaster/service_login")],
