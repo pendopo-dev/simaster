@@ -8,6 +8,7 @@
     "json-output",
     "exit-codes",
     "configuration",
-    "scripting"
+    "scripting",
+    "api"
   ]
 }

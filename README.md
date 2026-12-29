@@ -65,7 +65,7 @@ Set it up with the [KKN guide](https://pendopo-dev.github.io/simaster/docs/kkn).
 
 Read the docs at <https://pendopo-dev.github.io/simaster/docs>. They cover
 sign-in, every command, JSON output, and exit codes. The same site hosts the
-[SIMASTER API reference](https://pendopo-dev.github.io/simaster/openapi/).
+[SIMASTER API reference](https://pendopo-dev.github.io/simaster/docs/api).
 
 Run the site locally with [Bun](https://bun.sh):
 
